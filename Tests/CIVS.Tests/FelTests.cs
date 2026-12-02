@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using CIVS.Models;
 using CIVS.Services.Fel;
 using Microsoft.EntityFrameworkCore;
@@ -683,5 +683,108 @@ public class FelTests : BaseDePruebas
         Assert.Equal(baseEsperada, gravable);
         Assert.Equal(ivaEsperado, iva);
         Assert.Equal(total, gravable + iva);
+    }
+
+    // ── Cuadre de la factura con su detalle ──────────────────────────────────
+
+    [Fact]
+    public async Task Certificar_FacturaQueNoCuadraConSuDetalle_NoEmiteDte()
+    {
+        // El caso real que aparecio en los datos viejos: el total sumaba el IVA
+        // encima del precio, asi que no coincidia con la suma de las lineas.
+        // Certificarla declararia a la SAT un monto distinto del cobrado.
+        var factura = await SembrarFacturaAsync();
+
+        var guardada = await Contexto.Facturas.FirstAsync(f => f.FacturaId == factura.FacturaId);
+        guardada.FacturaTotal = 313.60m;   // 280 + 12% encima
+        await Contexto.SaveChangesAsync();
+
+        var certificador = new CertificadorDePrueba();
+
+        var resultado = await CrearServicio(certificador).CertificarFacturaAsync(factura.FacturaId);
+
+        Assert.Equal(ResultadoFelEstado.Rechazado, resultado.Estado);
+
+        // Nunca se llamo al certificador: el documento no llego a salir.
+        Assert.Equal(0, certificador.Llamadas);
+
+        // El mensaje tiene que nombrar los dos montos, o quien cobra no sabe
+        // que corregir.
+        Assert.Contains("280.00", resultado.Mensaje);
+        Assert.Contains("313.60", resultado.Mensaje);
+
+        var dte = await Contexto.FacturaDtes.SingleAsync();
+        Assert.Equal(EstadoDte.Rechazado, dte.DteEstado);
+        Assert.Null(dte.DteUuid);
+    }
+
+    [Fact]
+    public async Task Certificar_FacturaDescuadrada_NoTocaLosTotalesDeLaFactura()
+    {
+        var factura = await SembrarFacturaAsync();
+
+        var guardada = await Contexto.Facturas.FirstAsync(f => f.FacturaId == factura.FacturaId);
+        guardada.FacturaTotal = 313.60m;
+        guardada.FacturaSubtotal = 280m;
+        guardada.FacturaImpuesto = 0m;
+        await Contexto.SaveChangesAsync();
+
+        await CrearServicio(new CertificadorDePrueba()).CertificarFacturaAsync(factura.FacturaId);
+
+        var despues = await Contexto.Facturas.FirstAsync(f => f.FacturaId == factura.FacturaId);
+
+        // Se rechazo antes de repartir el IVA: una factura que no se declaro no
+        // debe quedar con un desglose que nadie reporto.
+        Assert.Equal(313.60m, despues.FacturaTotal);
+        Assert.Equal(280m, despues.FacturaSubtotal);
+        Assert.Equal(0m, despues.FacturaImpuesto);
+    }
+
+    [Fact]
+    public async Task Dte_DeclaraExactamenteElTotalQueCobraLaFactura()
+    {
+        // La invariante que importa: lo que dice el papel y lo que se declara a
+        // la SAT son el mismo numero.
+        var factura = await SembrarFacturaAsync();
+        var certificador = new CertificadorDePrueba();
+
+        await CrearServicio(certificador).CertificarFacturaAsync(factura.FacturaId);
+
+        var xml = XDocument.Parse(certificador.UltimoXmlEnviado!);
+        var granTotal = decimal.Parse(xml.Descendants(Dte + "GranTotal").Single().Value);
+
+        var guardada = await Contexto.Facturas.FirstAsync(f => f.FacturaId == factura.FacturaId);
+
+        Assert.Equal(guardada.FacturaTotal, granTotal);
+    }
+
+    [Fact]
+    public async Task CuadraConSusLineas_ToleraElRedondeoDeUnCentavo()
+    {
+        var factura = await SembrarFacturaAsync();
+
+        var guardada = await Contexto.Facturas
+            .Include(f => f.Detalles)
+            .FirstAsync(f => f.FacturaId == factura.FacturaId);
+
+        guardada.FacturaTotal = 280.01m;
+        Assert.True(TotalesFel.CuadraConSusLineas(guardada));
+
+        guardada.FacturaTotal = 280.02m;
+        Assert.False(TotalesFel.CuadraConSusLineas(guardada));
+    }
+
+    [Fact]
+    public async Task TotalDeLineas_DescuentaElDescuentoDeCadaLinea()
+    {
+        var factura = await SembrarFacturaAsync();
+
+        var guardada = await Contexto.Facturas
+            .Include(f => f.Detalles)
+            .FirstAsync(f => f.FacturaId == factura.FacturaId);
+
+        guardada.Detalles.First().DetalleDescuento = 30m;
+
+        Assert.Equal(250m, TotalesFel.TotalDeLineas(guardada));
     }
 }

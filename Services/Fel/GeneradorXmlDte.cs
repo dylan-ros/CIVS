@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using CIVS.Models;
@@ -89,7 +89,11 @@ namespace CIVS.Services.Fel
             {
                 var precioBruto = Redondear(detalle.DetalleCantidad * detalle.DetallePrecioUnitario);
                 var descuento = Redondear(detalle.DetalleDescuento);
-                var totalLinea = Redondear(precioBruto - descuento);
+
+                // Una sola definicion, compartida con la validacion de cuadre y
+                // con las vistas: si cada quien la calcula por su lado, el DTE
+                // puede declarar un monto distinto del que cobra la factura.
+                var totalLinea = TotalesFel.TotalLinea(detalle);
 
                 var gravable = TotalesFel.MontoGravable(totalLinea);
                 var iva = TotalesFel.MontoImpuesto(totalLinea);

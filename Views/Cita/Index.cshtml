@@ -24,73 +24,60 @@
     <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    @(esMedico ? "Mis citas" : "Front Office")
-                </span>
-                <span class="text-muted small">Citas</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                @(esMedico ? "Mis citas del día" : "Consulta de citas")
-            </h2>
-
-            <p class="text-muted mb-0">
-                @(esMedico
-                                ? "Hacé clic en 'Atender' cuando llegue el horario de tu cita."
-                                : "Buscá por paciente, DPI, médico o motivo.")
-            </p>
-        </div>
-
-        @if (!esMedico)
-        {
-            <a asp-action="CrearCitas" class="btn btn-primary">+ Nueva cita</a>
-        }
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+            </span>
+            @(esMedico ? "Mi agenda" : "Citas")
+        </h1>
+        <p class="civs-page-sub">
+            @(esMedico
+                ? "Hacé clic en «Atender» cuando llegue el horario de tu cita."
+                : "Agenda de la clínica. Buscá por paciente, DPI, médico o motivo.")
+        </p>
     </div>
 
-    <hr class="my-3" />
-
-    <!-- Buscador: solo para no médicos -->
     @if (!esMedico)
     {
-        <form method="get" class="row g-2 align-items-end mb-3">
-            <div class="col-12 col-md-5">
-                <label class="form-label">Buscar</label>
-                <input name="q"
-                       value="@q"
-                       class="form-control"
-                       placeholder="Ej. Juan García, 1234567890101, Dr. López..." />
-            </div>
+        <a asp-action="CrearCitas" class="btn btn-primary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            Nueva cita
+        </a>
+    }
+</div>
 
-            <div class="col-12 col-md-3">
-                <label class="form-label">Estado</label>
-                <select name="estado" class="form-select">
+<!-- Buscador: solo para no médicos -->
+@if (!esMedico)
+{
+    <form method="get" class="civs-toolbar">
+        <div class="civs-buscador">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+            <input type="search" name="q" value="@q" class="form-control"
+                   placeholder="Buscar por paciente, DPI, médico o motivo..." autocomplete="off" />
+        </div>
+
+        <select name="estado" class="form-select" style="max-width:210px;">
                     <option value="">Todos los estados</option>
                     <option value="programada" selected="@(estado == "programada")">Programada</option>
                     <option value="confirmada" selected="@(estado == "confirmada")">Confirmada</option>
                     <option value="cancelada" selected="@(estado == "cancelada")">Cancelada</option>
                     <option value="atendida" selected="@(estado == "atendida")">Atendida</option>
-                    <option value="noAsistio" selected="@(estado == "noAsistio")">No asistió</option>
-                </select>
-            </div>
+            <option value="noAsistio" selected="@(estado == "noAsistio")">No asistió</option>
+        </select>
 
-            <div class="col-12 col-md-auto">
-                <button type="submit" class="btn btn-outline-primary w-100">Buscar</button>
-            </div>
+        <button type="submit" class="btn btn-primary">Buscar</button>
 
-            <div class="col-12 col-md-auto">
-                <a asp-action="Index" class="btn btn-outline-secondary w-100">Limpiar</a>
-            </div>
-        </form>
-    }
+        @if (!string.IsNullOrWhiteSpace(q) || !string.IsNullOrWhiteSpace(estado))
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+        }
+    </form>
+}
 
-    <!-- Resultados -->
+<!-- Resultados -->
+<div class="card">
     @if (Model == null || Model.EstaVacia)
     {
         <div class="civs-vacio">
@@ -187,23 +174,23 @@
                                 @switch (c.EstadoCita)
                                 {
                                     case CIVS.Models.EstadoCita.programada:
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Programada</span>
+                                        <span class="civs-chip civs-chip-alerta">Programada</span>
                                         break;
 
                                     case CIVS.Models.EstadoCita.confirmada:
-                                        <span class="badge bg-info-subtle text-info border border-info-subtle">Confirmada</span>
+                                        <span class="civs-chip civs-chip-info">Confirmada</span>
                                         break;
 
                                     case CIVS.Models.EstadoCita.cancelada:
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Cancelada</span>
+                                        <span class="civs-chip civs-chip-neutro">Cancelada</span>
                                         break;
 
                                     case CIVS.Models.EstadoCita.atendida:
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Atendida</span>
+                                        <span class="civs-chip civs-chip-exito">Atendida</span>
                                         break;
 
                                     case CIVS.Models.EstadoCita.noAsistio:
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">No asistió</span>
+                                        <span class="civs-chip civs-chip-error">No asistió</span>
                                         break;
                                 }
                             </td>

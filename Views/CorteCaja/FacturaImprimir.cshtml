@@ -17,6 +17,9 @@
     var dte = Model.Dte;
     var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
     var anulado = dte != null && dte.DteEstado == EstadoDte.Anulado;
+
+    var cuadra = TotalesFel.CuadraConSusLineas(Model);
+    var sumaLineas = TotalesFel.TotalDeLineas(Model);
 }
 
 <!DOCTYPE html>
@@ -323,6 +326,18 @@
             </div>
         </div>
 
+        @if (!cuadra)
+        {
+            <div class="aviso aviso-rojo">
+                DOCUMENTO INCONSISTENTE — NO ENTREGAR AL PACIENTE.
+                <br />
+                <span style="font-weight:normal;">
+                    El detalle suma Q @sumaLineas.ToString("0.00") y el total dice
+                    Q @Model.FacturaTotal.ToString("0.00"). Corrija la factura antes de emitirla.
+                </span>
+            </div>
+        }
+
         @if (dte != null && dte.DteEsSimulado)
         {
             <div class="aviso aviso-rojo">
@@ -509,18 +524,33 @@
                 : TotalesFel.MontoImpuesto(Model.FacturaTotal);
 
             var baseFactura = Model.FacturaTotal - ivaFactura;
+
+            // El desglose de IVA solo se imprime en un documento que se declara.
+            // En un comprobante interno seria un impuesto que nadie reporto, y
+            // un contador lo objeta con razon.
+            var mostrarIva = felHabilitado;
         }
 
         <div class="total-box">
-            <div class="total-row">
-                <span>Base imponible</span>
-                <strong>Q @baseFactura.ToString("0.00")</strong>
-            </div>
+            @if (mostrarIva)
+            {
+                <div class="total-row">
+                    <span>Base imponible</span>
+                    <strong>Q @baseFactura.ToString("0.00")</strong>
+                </div>
 
-            <div class="total-row">
-                <span>IVA (12%)</span>
-                <strong>Q @ivaFactura.ToString("0.00")</strong>
-            </div>
+                <div class="total-row">
+                    <span>IVA (12%)</span>
+                    <strong>Q @ivaFactura.ToString("0.00")</strong>
+                </div>
+            }
+            else
+            {
+                <div class="total-row">
+                    <span>Subtotal</span>
+                    <strong>Q @Model.FacturaTotal.ToString("0.00")</strong>
+                </div>
+            }
 
             @if (Model.FacturaDescuento > 0)
             {

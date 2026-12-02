@@ -225,6 +225,12 @@
                                         case EstadoCita.noAsistio:
                                             <span class="civs-chip civs-chip-alerta">No asistió</span>
                                             break;
+                                        case EstadoCita.confirmada:
+                                            <span class="civs-chip civs-chip-info">Confirmada</span>
+                                            break;
+                                        case EstadoCita.cancelada:
+                                            <span class="civs-chip civs-chip-neutro">Cancelada</span>
+                                            break;
                                         default:
                                             <span class="civs-chip civs-chip-neutro">@cita.EstadoCita</span>
                                             break;

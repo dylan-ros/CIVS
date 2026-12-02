@@ -64,9 +64,11 @@
 
             @if (dte != null && dte.DteEsSimulado)
             {
-                <div class="alert alert-danger py-2 small text-start">
-                    <strong>Sin validez fiscal.</strong>
-                    El DTE lo emitió el certificador simulado.
+                <div class="alert alert-danger no-toast py-2 small text-start">
+                    <div>
+                        <strong>Sin validez fiscal.</strong>
+                        El DTE lo emitió el certificador simulado.
+                    </div>
                 </div>
             }
             else if (dte != null && dte.DteEstado is EstadoDte.Pendiente or EstadoDte.Rechazado)
@@ -74,10 +76,12 @@
                 <!-- El cobro quedó bien, pero la factura todavía no es válida
                      ante la SAT: quien cobró tiene que saberlo antes de entregar
                      el documento al paciente. -->
-                <div class="alert alert-warning py-2 small text-start">
-                    <strong>Falta la autorización de la SAT.</strong>
-                    El pago quedó registrado, pero la factura electrónica no se emitió.
-                    Reintente desde Corte de Caja antes de entregarla al paciente.
+                <div class="alert alert-warning no-toast py-2 small text-start">
+                    <div>
+                        <strong>Falta la autorización de la SAT.</strong>
+                        El pago quedó registrado, pero la factura electrónica no se emitió.
+                        Reintente desde Corte de Caja antes de entregarla al paciente.
+                    </div>
                 </div>
             }
 

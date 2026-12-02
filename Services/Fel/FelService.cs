@@ -1,4 +1,4 @@
-using CIVS.Data;
+﻿using CIVS.Data;
 using CIVS.Models;
 using CIVS.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -155,6 +155,36 @@ namespace CIVS.Services.Fel
                 };
 
                 _context.Set<FacturaDte>().Add(dte);
+            }
+
+            // Antes de declarar nada: la factura tiene que cuadrar consigo misma.
+            //
+            // Si el total no es la suma de sus lineas, el DTE declararia a la SAT
+            // un monto distinto del que se le cobro al paciente. Eso es declarar
+            // de menos (o de mas) y no se arregla reintentando: hay que corregir
+            // la factura. Paso con los registros viejos, que sumaban el IVA
+            // encima del precio en lugar de tratarlo como incluido.
+            if (!TotalesFel.CuadraConSusLineas(factura))
+            {
+                var sumaLineas = TotalesFel.TotalDeLineas(factura);
+
+                var mensaje =
+                    $"La factura {factura.FacturaNumero} no cuadra con su detalle: " +
+                    $"las lineas suman Q {sumaLineas:0.00} y el total de la factura es " +
+                    $"Q {factura.FacturaTotal:0.00}. No se emitio el DTE, porque declararia " +
+                    "a la SAT un monto distinto del cobrado. Corrija el detalle de la factura.";
+
+                dte.DteEstado = EstadoDte.Rechazado;
+                dte.DteError = mensaje;
+                dte.DteIntentos++;
+
+                await _context.SaveChangesAsync(cancellationToken);
+
+                _logger.LogError(
+                    "Factura {Numero} descuadrada: lineas Q{Lineas} contra total Q{Total}. No se certifico.",
+                    factura.FacturaNumero, sumaLineas, factura.FacturaTotal);
+
+                return new ResultadoFel(ResultadoFelEstado.Rechazado, mensaje);
             }
 
             // El IVA del DTE se refleja en la factura, para que el documento

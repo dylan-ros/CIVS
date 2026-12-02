@@ -5,46 +5,41 @@
     var q = ViewBag.Q as string;
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Front Office
-                </span>
-                <span class="text-muted small">Médicos</span>
-            </div>
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Consulta de médicos
-            </h2>
-            <p class="text-muted mb-0">
-                Buscá por nombre, apellido, colegiado, especialidad, teléfono o correo.
-            </p>
-        </div>
-        <div class="d-flex gap-2">
-            <a asp-action="CrearMedico" class="btn btn-primary">+ Nuevo médico</a>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0016.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 002 8.5c0 2.3 1.5 4.05 3 5.5l7 7z" /></svg>
+            </span>
+            Consulta de médicos
+        </h1>
+        <p class="civs-page-sub">
+            Buscá por nombre, apellido, colegiado, especialidad, teléfono o correo.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <div class="civs-acciones">
+        <a asp-action="CrearMedico" class="btn btn-primary">
+            Nuevo médico</a>
+    </div>
+</div>
 
-    <!-- Buscador -->
-    <form method="get" class="row g-2 align-items-end mb-3">
-        <div class="col-12 col-md-6">
-            <label class="form-label">Buscar</label>
-            <input name="q" value="@q" class="form-control"
-                   placeholder="Ej. García, 12345, Cardiología..." />
-        </div>
-        <div class="col-12 col-md-auto">
-            <button type="submit" class="btn btn-outline-primary w-100">Buscar</button>
-        </div>
-        <div class="col-12 col-md-auto">
-            <a asp-action="Index" class="btn btn-outline-secondary w-100">Limpiar</a>
-        </div>
-    </form>
+<form method="get"  class="civs-toolbar">
+    <div class="civs-buscador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+        <input type="search" name="q" value="@q" class="form-control"
+               placeholder="Buscar por nombre, colegiado, especialidad, teléfono o correo..." autocomplete="off" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Buscar</button>
+
+    @if (!string.IsNullOrWhiteSpace(q))
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+    }
+</form>
+
+<div class="card p-4">
 
     <!-- Resultados -->
     @if (string.IsNullOrWhiteSpace(q))

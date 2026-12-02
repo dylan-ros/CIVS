@@ -4,52 +4,47 @@
     ViewData["Title"] = "Detalle de orden";
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Laboratorio
-                </span>
-                <span class="text-muted small">Detalle de Orden #@Model.OrdenExamenId</span>
-            </div>
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34;">
-                @Model.Examen.ExamenNombre
-            </h2>
-            <p class="text-muted mb-0">
-                @Model.Consulta.Cita.Paciente.PacienteNombres
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6l-5.6 9.3A2 2 0 005.1 21h13.8a2 2 0 001.7-3.7L15 8V2" /><path d="M8 2h8" /></svg>
+            </span>
+            @Model.Examen.ExamenNombre
+        </h1>
+        <p class="civs-page-sub">
+            @Model.Consulta.Cita.Paciente.PacienteNombres
                 @Model.Consulta.Cita.Paciente.PacienteApellido
                 &mdash; DPI: @Model.Consulta.Cita.Paciente.PacienteDPI
-            </p>
-        </div>
+        </p>
+    </div>
 
+    <div class="civs-acciones">
         <!-- Badge de estado -->
         <div>
             @switch (Model.OrdenEstado)
             {
                 case CIVS.Models.EstadoOrdenExamen.Solicitado:
-                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6 px-3 py-2">Solicitado</span>
+                    <span class="civs-chip civs-chip-alerta fs-6 px-3 py-2">Solicitado</span>
                     break;
                 case CIVS.Models.EstadoOrdenExamen.Tomado:
-                    <span class="badge bg-info-subtle text-info border border-info-subtle fs-6 px-3 py-2">Tomado</span>
+                    <span class="civs-chip civs-chip-info fs-6 px-3 py-2">Tomado</span>
                     break;
                 case CIVS.Models.EstadoOrdenExamen.Procesado:
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-2">Procesado</span>
+                    <span class="civs-chip civs-chip-info fs-6 px-3 py-2">Procesado</span>
                     break;
                 case CIVS.Models.EstadoOrdenExamen.Entregado:
-                    <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-2">Entregado</span>
+                    <span class="civs-chip civs-chip-exito fs-6 px-3 py-2">Entregado</span>
                     break;
                 case CIVS.Models.EstadoOrdenExamen.Cancelado:
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fs-6 px-3 py-2">Cancelado</span>
+                    <span class="civs-chip civs-chip-neutro fs-6 px-3 py-2">Cancelado</span>
                     break;
             }
         </div>
     </div>
+</div>
 
-    <hr class="my-3" />
+<div class="card p-4">
 
     <!-- Información de la orden -->
     <div class="row g-3 mb-4">
