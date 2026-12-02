@@ -1,4 +1,4 @@
-﻿@model List<CIVS.Models.Auditoria>
+﻿@model CIVS.Models.ViewModels.PaginaDe<CIVS.Models.Auditoria>
 
 @{
     ViewData["Title"] = "Bitácora de auditoría";
@@ -11,22 +11,12 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
@@ -159,12 +149,12 @@
         </div>
 
         <span class="text-muted small">
-            @(Model?.Count ?? 0) registro(s) encontrado(s)
+            @(Model?.TotalElementos ?? 0) registro(s) encontrado(s)
         </span>
     </div>
 
     <!-- Resultados -->
-    @if (Model == null || !Model.Any())
+    @if (Model == null || Model.EstaVacia)
     {
         <div class="alert alert-light border mb-0">
             No se encontraron registros de auditoría con los filtros aplicados.
@@ -186,7 +176,7 @@
                 </thead>
 
                 <tbody>
-                    @foreach (var a in Model)
+                    @foreach (var a in Model.Elementos)
                     {
                         <tr>
                             <td class="text-muted small" style="white-space:nowrap;">
@@ -296,11 +286,23 @@
 
 @section Scripts {
     <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }
+
+@await Html.PartialAsync("_Paginacion", new CIVS.Models.ViewModels.PaginacionViewModel
+{
+    PaginaActual = Model.PaginaActual,
+    TotalPaginas = Model.TotalPaginas,
+    Desde = Model.Desde,
+    Hasta = Model.Hasta,
+    Total = Model.TotalElementos,
+    Accion = "Auditoria",
+    Controlador = "Admin",
+    Parametros = new Dictionary<string, string?>
+    {
+        ["q"] = ViewBag.Q as string,
+        ["accion"] = ViewBag.Accion as string,
+        ["desde"] = ViewBag.Desde as string,
+        ["hasta"] = ViewBag.Hasta as string
+    }
+})

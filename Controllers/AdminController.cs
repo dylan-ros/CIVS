@@ -1,22 +1,33 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
-using System.Text;
+using CIVS.Services.Interfaces;
+using System.Security.Claims;
 
 namespace CIVS.Controllers
 {
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = RolesSistema.Administrador)]
     public class AdminController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly IPasswordService _passwordService;
 
-        public AdminController(AppDbContext context)
+        private readonly IAuditoriaService _auditoria;
+
+        private readonly IRelojClinica _reloj;
+
+        public AdminController(AppDbContext context, IPasswordService passwordService,
+            IAuditoriaService auditoria,
+            IRelojClinica reloj)
         {
             _context = context;
+            _passwordService = passwordService;
+            _auditoria = auditoria;
+            _reloj = reloj;
         }
 
         // ── GET: /Admin (Panel principal) ────────────────────────────────────
@@ -61,110 +72,104 @@ namespace CIVS.Controllers
         // ── GET: /Admin/CrearUsuario ─────────────────────────────────────────
         public async Task<IActionResult> CrearUsuario()
         {
-            await CargarRoles();
-            await CargarEspecialidades();
-            return View();
+            var modelo = new CrearUsuarioViewModel();
+            await CargarListasAsync(modelo);
+            return View(modelo);
         }
 
         // ── POST: /Admin/CrearUsuario ────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearUsuario(
-            string UsuarioUsername,
-            string UsuarioEmail,
-            string UsuarioPassword,
-            string? UsuarioNombres,
-            string? UsuarioApellidos,
-            int RolId,
-            // Datos extra si es Médico
-            int? EspecialidadId,
-            string? MedicoColegiado,
-            string? MedicoTelefono)
+        public async Task<IActionResult> CrearUsuario(CrearUsuarioViewModel modelo)
         {
-            if (await _context.Usuarios.AnyAsync(u => u.UsuarioUsername == UsuarioUsername))
-                ModelState.AddModelError("UsuarioUsername",
+            var username = modelo.UsuarioUsername?.Trim() ?? string.Empty;
+            var email = modelo.UsuarioEmail?.Trim() ?? string.Empty;
+
+            if (await _context.Usuarios.AnyAsync(u => u.UsuarioUsername == username))
+                ModelState.AddModelError(nameof(modelo.UsuarioUsername),
                     "Ya existe un usuario con ese nombre de usuario.");
 
-            if (await _context.Usuarios.AnyAsync(u => u.UsuarioEmail == UsuarioEmail))
-                ModelState.AddModelError("UsuarioEmail",
+            if (await _context.Usuarios.AnyAsync(u => u.UsuarioEmail == email))
+                ModelState.AddModelError(nameof(modelo.UsuarioEmail),
                     "Ya existe un usuario registrado con ese correo.");
 
-            if (string.IsNullOrWhiteSpace(UsuarioPassword) || UsuarioPassword.Length < 6)
-                ModelState.AddModelError("UsuarioPassword",
-                    "La contraseña debe tener al menos 6 caracteres.");
-
-            // Si el rol es Médico, validar datos del médico
+            // Los datos de médico solo son obligatorios si el rol elegido es Médico,
+            // y cuál es ese rol depende de la base, así que se valida acá y no
+            // con anotaciones en el modelo.
             var rolMedico = await _context.Roles
                 .FirstOrDefaultAsync(r => r.RolNombre == "Medico");
 
-            bool esMedico = rolMedico != null && RolId == rolMedico.RolId;
+            bool esMedico = rolMedico != null && modelo.RolId == rolMedico.RolId;
 
             if (esMedico)
             {
-                if (!EspecialidadId.HasValue || EspecialidadId == 0)
-                    ModelState.AddModelError("EspecialidadId",
+                if (!modelo.EspecialidadId.HasValue || modelo.EspecialidadId == 0)
+                    ModelState.AddModelError(nameof(modelo.EspecialidadId),
                         "Debe seleccionar una especialidad para el médico.");
-                if (string.IsNullOrWhiteSpace(MedicoColegiado))
-                    ModelState.AddModelError("MedicoColegiado",
+
+                if (string.IsNullOrWhiteSpace(modelo.MedicoColegiado))
+                    ModelState.AddModelError(nameof(modelo.MedicoColegiado),
                         "El número de colegiado es obligatorio.");
-                if (string.IsNullOrWhiteSpace(MedicoTelefono))
-                    ModelState.AddModelError("MedicoTelefono",
+
+                if (string.IsNullOrWhiteSpace(modelo.MedicoTelefono))
+                    ModelState.AddModelError(nameof(modelo.MedicoTelefono),
                         "El teléfono del médico es obligatorio.");
             }
 
             if (!ModelState.IsValid)
             {
-                await CargarRoles(RolId);
-                await CargarEspecialidades();
-                return View();
+                await CargarListasAsync(modelo);
+                return View(modelo);
             }
 
-            // Crear usuario
             var usuario = new Usuario
             {
-                UsuarioUsername = UsuarioUsername,
-                UsuarioEmail = UsuarioEmail,
-                UsuarioPasswordHash = GenerarHash(UsuarioPassword),
-                UsuarioNombres = UsuarioNombres,
-                UsuarioApellidos = UsuarioApellidos,
+                UsuarioUsername = username,
+                UsuarioEmail = email,
+                UsuarioPasswordHash = _passwordService.Hash(modelo.UsuarioPassword),
+                UsuarioNombres = modelo.UsuarioNombres?.Trim(),
+                UsuarioApellidos = modelo.UsuarioApellidos?.Trim(),
                 UsuarioEstado = true,
-                UsuarioFechaRegistro = DateTime.UtcNow
+                UsuarioFechaRegistro = _reloj.Ahora
             };
 
-            _context.Usuarios.Add(usuario);
-            await _context.SaveChangesAsync();
-
-            // Asignar rol
-            if (RolId > 0)
+            // El rol se cuelga del usuario para que entre en el mismo guardado.
+            usuario.UsuarioRoles.Add(new UsuarioRol
             {
-                _context.UsuarioRoles.Add(new UsuarioRol
-                {
-                    UsuarioId = usuario.UsuarioId,
-                    RolId = RolId,
-                    UsuarioRolFechaRegistro = DateTime.UtcNow,
-                    UsuarioRolEstado = true
-                });
-                await _context.SaveChangesAsync();
-            }
+                RolId = modelo.RolId,
+                UsuarioRolFechaRegistro = _reloj.Ahora,
+                UsuarioRolEstado = true
+            });
 
-            // Si es médico → crear también el registro en Medicos
+            _context.Usuarios.Add(usuario);
+
             if (esMedico)
             {
-                var medico = new Medico
+                _context.Medicos.Add(new Medico
                 {
-                    EspecialidadId = EspecialidadId!.Value,
-                    MedicoNombres = UsuarioNombres ?? "",
-                    MedicoApellidos = UsuarioApellidos ?? "",
-                    MedicoColegiado = MedicoColegiado!,
-                    MedicoTelefono = MedicoTelefono!,
-                    MedicoEmail = UsuarioEmail,
+                    EspecialidadId = modelo.EspecialidadId!.Value,
+                    MedicoNombres = modelo.UsuarioNombres?.Trim() ?? "",
+                    MedicoApellidos = modelo.UsuarioApellidos?.Trim() ?? "",
+                    MedicoColegiado = modelo.MedicoColegiado!.Trim(),
+                    MedicoTelefono = modelo.MedicoTelefono!.Trim(),
+                    MedicoEmail = email,
                     MedicoEstado = true,
-                    MedicoFechaRegistro = DateTime.UtcNow
-                };
-
-                _context.Medicos.Add(medico);
-                await _context.SaveChangesAsync();
+                    MedicoFechaRegistro = _reloj.Ahora
+                });
             }
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Usuario",
+                null,
+                esMedico
+                    ? $"Se creó el usuario '{username}' con rol Médico y su ficha médica."
+                    : $"Se creó el usuario '{username}'.");
+
+            // Un solo guardado: usuario, rol y ficha médica entran juntos o no entra
+            // nada. Antes eran tres SaveChanges y un fallo intermedio dejaba, por
+            // ejemplo, un usuario sin rol asignado.
+            await _context.SaveChangesAsync();
 
             TempData["Success"] = esMedico
                 ? $"Médico '{usuario.UsuarioUsername}' creado con usuario y ficha médica."
@@ -182,6 +187,22 @@ namespace CIVS.Controllers
             if (usuario == null) return NotFound();
 
             usuario.UsuarioEstado = !usuario.UsuarioEstado;
+
+            if (!usuario.UsuarioEstado)
+            {
+                // Al desactivar se corta la sesión abierta en el acto.
+                usuario.SessionToken = null;
+                usuario.SessionTokenExpiry = null;
+            }
+
+            _auditoria.Registrar(
+                usuario.UsuarioEstado ? AccionAuditoria.Activar : AccionAuditoria.Desactivar,
+                "Usuario",
+                usuario.UsuarioId.ToString(),
+                usuario.UsuarioEstado
+                    ? $"Se activó el usuario '{usuario.UsuarioUsername}'."
+                    : $"Se desactivó el usuario '{usuario.UsuarioUsername}' y se cerró su sesión.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = usuario.UsuarioEstado
@@ -192,9 +213,15 @@ namespace CIVS.Controllers
         }
 
         // ── GET: /Admin/Auditoria ────────────────────────────────────────────
-        public async Task<IActionResult> Auditoria(string? q, string? accion, DateTime? desde, DateTime? hasta)
+        public async Task<IActionResult> Auditoria(
+            string? q,
+            string? accion,
+            DateTime? desde,
+            DateTime? hasta,
+            int pagina = 1)
         {
             var query = _context.Auditorias
+                .AsNoTracking()
                 .Include(a => a.Usuario)
                 .AsQueryable();
 
@@ -217,46 +244,41 @@ namespace CIVS.Controllers
             if (hasta.HasValue)
                 query = query.Where(a => a.AuditoriaFecha <= hasta.Value.AddDays(1));
 
-            var auditorias = await query
-                .OrderByDescending(a => a.AuditoriaFecha)
-                .Take(500)
-                .ToListAsync();
+            // Antes traía las últimas 500 filas de golpe y no había forma de ver
+            // más atrás: la auditoría es justamente el listado que más crece.
+            var auditorias = await PaginaDe<Auditoria>.CrearAsync(
+                query.OrderByDescending(a => a.AuditoriaFecha),
+                pagina,
+                tamañoPagina: 50);
 
             ViewBag.Q = q;
             ViewBag.Accion = accion;
             ViewBag.Desde = desde?.ToString("yyyy-MM-dd");
             ViewBag.Hasta = hasta?.ToString("yyyy-MM-dd");
-            ViewBag.Acciones = new SelectList(new[]
-            {
-                "LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "ACTIVATE", "DEACTIVATE"
-            });
+            ViewBag.Acciones = new SelectList(AccionAuditoria.Todas);
 
             return View(auditorias);
         }
 
-        // ── Helper: hash SHA-256 ─────────────────────────────────────────────
-        private static string GenerarHash(string password)
+        // ── Helper: llenar los selects del formulario ────────────────────────
+        private async Task CargarListasAsync(CrearUsuarioViewModel modelo)
         {
-            using var sha256 = SHA256.Create();
-            var bytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(password));
-            return Convert.ToHexString(bytes).ToLower();
+            modelo.Roles = new SelectList(
+                await _context.Roles
+                    .Where(r => r.RolEstado)
+                    .OrderBy(r => r.RolNombre)
+                    .ToListAsync(),
+                nameof(Rol.RolId), nameof(Rol.RolNombre), modelo.RolId);
+
+            modelo.Especialidades = new SelectList(
+                await _context.Especialidades
+                    .Where(e => e.EspecialidadEstado)
+                    .OrderBy(e => e.EspecialidadNombre)
+                    .ToListAsync(),
+                "EspecialidadId", "EspecialidadNombre", modelo.EspecialidadId);
         }
 
         // ── Helper: cargar roles para el select ──────────────────────────────
-        private async Task CargarRoles(int? seleccionado = null)
-        {
-            var roles = await _context.Roles
-                .Where(r => r.RolEstado)
-                .OrderBy(r => r.RolNombre)
-                .ToListAsync();
-
-            ViewBag.Roles = new SelectList(
-                roles,
-                nameof(Rol.RolId),
-                nameof(Rol.RolNombre),
-                seleccionado);
-        }
-
         private async Task CargarRolesFiltro(int? seleccionado = null)
         {
             var roles = await _context.Roles
@@ -269,16 +291,6 @@ namespace CIVS.Controllers
                 nameof(Rol.RolId),
                 nameof(Rol.RolNombre),
                 seleccionado);
-        }
-
-        private async Task CargarEspecialidades()
-        {
-            ViewBag.Especialidades = new SelectList(
-                await _context.Especialidades
-                    .Where(e => e.EspecialidadEstado)
-                    .OrderBy(e => e.EspecialidadNombre)
-                    .ToListAsync(),
-                "EspecialidadId", "EspecialidadNombre");
         }
 
     }

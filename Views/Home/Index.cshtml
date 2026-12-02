@@ -1,173 +1,233 @@
-﻿@model List<CIVS.Models.Cita>
-
+﻿@model CIVS.Models.ViewModels.InicioViewModel
 @{
     ViewData["Title"] = "Inicio";
 
-    var esMedico = ViewBag.EsMedico as bool? == true;
-
-    DateTime ahoraGuatemala = ViewBag.AhoraGuatemala != null
-        ? (DateTime)ViewBag.AhoraGuatemala
-        : DateTime.UtcNow.AddHours(-6);
+    var cultura = new System.Globalization.CultureInfo("es-GT");
+    var fechaLarga = Model.Ahora.ToString("dddd d 'de' MMMM 'de' yyyy", cultura);
+    // Solo la primera letra en mayúscula: "Martes 22 de septiembre de 2026".
+    fechaLarga = char.ToUpper(fechaLarga[0]) + fechaLarga[1..];
 }
 
-@if (TempData["Success"] != null)
-{
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
+<!-- ══════════════ SALUDO ══════════════ -->
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">@Model.Saludo, @Model.NombreUsuario.Split(' ')[0]</h1>
+        <p class="civs-page-sub">@fechaLarga</p>
     </div>
-}
 
-@if (TempData["Error"] != null)
-{
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
-}
-
-<!-- Bienvenida -->
-<div class="mb-4">
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
-        <div class="text-start">
-            <h1 class="display-5 fw-semibold mb-2" style="color:#1e7e34;">
-                Bienvenido a CIVS
-            </h1>
-            <p class="fs-5 mb-0 text-muted">Clínica Integral Vida Sana, S.A.</p>
-        </div>
+    <div class="d-flex align-items-center gap-2">
+        @if (Model.VeAgenda)
+        {
+            <a asp-controller="Cita" asp-action="CrearCitas" class="btn btn-primary btn-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                Nueva cita
+            </a>
+        }
+        @if (Model.VeFinanzas)
+        {
+            <a asp-controller="CorteCaja" asp-action="CrearFactura" class="btn btn-outline-primary btn-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+                Facturar
+            </a>
+        }
     </div>
 </div>
 
-@if (esMedico)
-{
-    <div class="bg-white border rounded-4 shadow-sm p-4 mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <div>
-                <h3 class="fw-semibold mb-1" style="color:#1e7e34;">Mis citas</h3>
-                <p class="text-muted small mb-0">
-                    El botón <strong>🩺 Atender</strong> aparece 10 minutos antes del horario de tu cita.
-                </p>
-            </div>
+<!-- ══════════════ INDICADORES ══════════════ -->
+<div class="row g-3 mb-4">
 
-            <div class="text-muted small text-end">
-                <div><strong>Fecha:</strong> @ahoraGuatemala.ToString("dddd, dd 'de' MMMM 'de' yyyy")</div>
-                <div><strong>Hora actual:</strong> @ahoraGuatemala.ToString("HH:mm:ss")</div>
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Citas de hoy</div>
+                <span class="civs-stat-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                </span>
+            </div>
+            <div class="civs-stat-valor">@Model.CitasHoy</div>
+            <div class="small text-muted mt-1">
+                @Model.CitasAtendidas atendida(s) · @Model.CitasProgramadas pendiente(s)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Pacientes activos</div>
+                <span class="civs-stat-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
+                </span>
+            </div>
+            <div class="civs-stat-valor">@Model.PacientesActivos</div>
+            <div class="small text-muted mt-1">
+                <a asp-controller="Paciente" asp-action="Index">Ver expedientes</a>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.VeFinanzas)
+    {
+        <div class="col-6 col-lg-3">
+            <div class="civs-stat">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="civs-stat-label">Cobrado hoy</div>
+                    <span class="civs-stat-icono">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+                    </span>
+                </div>
+                <div class="civs-stat-valor">Q @Model.CobradoHoy.ToString("N2")</div>
+                <div class="small text-muted mt-1">
+                    <a asp-controller="CorteCaja" asp-action="Index">Ver corte del día</a>
+                </div>
             </div>
         </div>
 
-        @if (Model != null && Model.Any())
+        <div class="col-6 col-lg-3">
+            <div class="civs-stat">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="civs-stat-label">Pendiente de cobro</div>
+                    <span class="civs-stat-icono" style="background:var(--alerta-bg);color:var(--alerta);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+                    </span>
+                </div>
+                <div class="civs-stat-valor">Q @Model.MontoPendiente.ToString("N2")</div>
+                <div class="small text-muted mt-1">
+                    @Model.FacturasPendientes factura(s) ·
+                    <a asp-controller="CorteCaja" asp-action="FacturasPendientes">Cobrar</a>
+                </div>
+            </div>
+        </div>
+    }
+    else if (Model.VeLaboratorio)
+    {
+        <div class="col-6 col-lg-3">
+            <div class="civs-stat">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="civs-stat-label">Órdenes pendientes</div>
+                    <span class="civs-stat-icono" style="background:var(--alerta-bg);color:var(--alerta);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6l-5.6 9.3A2 2 0 005.1 21h13.8a2 2 0 001.7-3.7L15 8V2" /><path d="M8 2h8" /></svg>
+                    </span>
+                </div>
+                <div class="civs-stat-valor">@Model.OrdenesPendientes</div>
+                <div class="small text-muted mt-1">
+                    <a asp-controller="Laboratorio" asp-action="Index">Ver laboratorio</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="civs-stat">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="civs-stat-label">Avance del día</div>
+                    <span class="civs-stat-icono">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><path d="M22 4L12 14.01l-3-3" /></svg>
+                    </span>
+                </div>
+                <div class="civs-stat-valor">@Model.PorcentajeAtendidas%</div>
+                <div class="small text-muted mt-1">de las citas de hoy atendidas</div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="col-6 col-lg-3">
+            <div class="civs-stat">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="civs-stat-label">Avance del día</div>
+                    <span class="civs-stat-icono">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><path d="M22 4L12 14.01l-3-3" /></svg>
+                    </span>
+                </div>
+                <div class="civs-stat-valor">@Model.PorcentajeAtendidas%</div>
+                <div class="small text-muted mt-1">de las citas de hoy atendidas</div>
+            </div>
+        </div>
+    }
+
+</div>
+
+<!-- ══════════════ AGENDA DEL DÍA ══════════════ -->
+@if (Model.VeAgenda)
+{
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>
+                @(Model.AgendaEsPersonal ? "Mi agenda de hoy" : "Agenda de hoy")
+            </span>
+            <a asp-controller="Cita" asp-action="Index" class="small">Ver todas</a>
+        </div>
+
+        @if (!Model.AgendaDelDia.Any())
+        {
+            <div class="civs-vacio">
+                <span class="civs-vacio-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                </span>
+                <div class="civs-vacio-titulo">No hay citas para hoy</div>
+                <p class="civs-vacio-texto">
+                    Cuando se agenden citas para el día de hoy, aparecerán acá.
+                </p>
+            </div>
+        }
+        else
         {
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead>
                         <tr>
+                            <th style="width:90px;">Hora</th>
                             <th>Paciente</th>
-                            <th>Especialidad</th>
-                            <th>Fecha</th>
-                            <th>Horario</th>
-                            <th>Motivo</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acción</th>
+                            @if (!Model.AgendaEsPersonal)
+                            {
+                                <th class="d-none d-md-table-cell">Médico</th>
+                            }
+                            <th class="d-none d-lg-table-cell">Motivo</th>
+                            <th style="width:130px;">Estado</th>
                         </tr>
                     </thead>
-
                     <tbody>
-                        @foreach (var c in Model)
+                        @foreach (var cita in Model.AgendaDelDia)
                         {
-                            var margenAntes = c.CitaFechaInicio.AddMinutes(-10);
-                            var margenDespues = c.CitaFechafin;
-                            var enHorario = ahoraGuatemala >= margenAntes && ahoraGuatemala <= margenDespues;
-                            var antesDeHorario = ahoraGuatemala < margenAntes;
-                            var horarioFinalizado = ahoraGuatemala > margenDespues;
-                            var motivo = c.CitaMotivo ?? string.Empty;
-
                             <tr>
+                                <td class="fw-semibold tabular">
+                                    @cita.CitaFechaInicio.ToString("HH:mm")
+                                </td>
                                 <td>
-                                    <span class="fw-semibold">
-                                        @c.Paciente?.PacienteNombres @c.Paciente?.PacienteApellido
-                                    </span>
-                                    <br />
-                                    <span class="text-muted small">@c.Paciente?.PacienteDPI</span>
+                                    <div class="fw-semibold">
+                                        @cita.Paciente?.PacienteNombres @cita.Paciente?.PacienteApellido
+                                    </div>
+                                    <div class="small text-muted">
+                                        DPI @cita.Paciente?.PacienteDPI
+                                    </div>
                                 </td>
-
-                                <td>@c.Medico?.Especialidad?.EspecialidadNombre</td>
-
-                                <td>@c.CitaFechaInicio.ToString("dd/MM/yyyy")</td>
-
+                                @if (!Model.AgendaEsPersonal)
+                                {
+                                    <td class="d-none d-md-table-cell">
+                                        <div>@cita.Medico?.MedicoNombres @cita.Medico?.MedicoApellidos</div>
+                                        <div class="small text-muted">
+                                            @cita.Medico?.Especialidad?.EspecialidadNombre
+                                        </div>
+                                    </td>
+                                }
+                                <td class="d-none d-lg-table-cell text-muted small">
+                                    @cita.CitaMotivo
+                                </td>
                                 <td>
-                                    <span class="fw-semibold">
-                                        @c.CitaFechaInicio.ToString("HH:mm")
-                                    </span>
-                                    <span class="text-muted small">
-                                        — @c.CitaFechafin.ToString("HH:mm")
-                                    </span>
-                                </td>
-
-                                <td class="text-muted small">
-                                    @(motivo.Length > 50 ? motivo[..50] + "..." : motivo)
-                                </td>
-
-                                <td>
-                                    @switch (c.EstadoCita)
+                                    @switch (cita.EstadoCita)
                                     {
-                                        case CIVS.Models.EstadoCita.programada:
-                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Programada</span>
+                                        case EstadoCita.atendida:
+                                            <span class="civs-chip civs-chip-exito">Atendida</span>
                                             break;
-
-                                        case CIVS.Models.EstadoCita.confirmada:
-                                            <span class="badge bg-info-subtle text-info border border-info-subtle">Confirmada</span>
+                                        case EstadoCita.programada:
+                                            <span class="civs-chip civs-chip-info">Programada</span>
                                             break;
-
-                                        case CIVS.Models.EstadoCita.cancelada:
-                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Cancelada</span>
+                                        case EstadoCita.noAsistio:
+                                            <span class="civs-chip civs-chip-alerta">No asistió</span>
                                             break;
-
-                                        case CIVS.Models.EstadoCita.atendida:
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Atendida</span>
+                                        default:
+                                            <span class="civs-chip civs-chip-neutro">@cita.EstadoCita</span>
                                             break;
-
-                                        case CIVS.Models.EstadoCita.noAsistio:
-                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">No asistió</span>
-                                            break;
-                                    }
-                                </td>
-
-                                <td class="text-end">
-                                    @if (c.EstadoCita == CIVS.Models.EstadoCita.atendida)
-                                    {
-                                        <a asp-controller="Consulta"
-                                           asp-action="IniciarConsulta"
-                                           asp-route-citaId="@c.CitaId"
-                                           class="btn btn-sm btn-outline-success">
-                                            Ver consulta
-                                        </a>
-                                    }
-                                    else if (c.EstadoCita == CIVS.Models.EstadoCita.programada ||
-                                    c.EstadoCita == CIVS.Models.EstadoCita.confirmada)
-                                    {
-                                        if (enHorario)
-                                        {
-                                            <a asp-controller="Consulta"
-                                               asp-action="IniciarConsulta"
-                                               asp-route-citaId="@c.CitaId"
-                                               class="btn btn-sm btn-success">
-                                                🩺 Atender
-                                            </a>
-                                        }
-                                        else if (antesDeHorario)
-                                        {
-                                            <span class="text-muted small">
-                                                Disponible a las @c.CitaFechaInicio.ToString("HH:mm")
-                                            </span>
-                                        }
-                                        else if (horarioFinalizado)
-                                        {
-                                            <span class="text-muted small">Horario finalizado</span>
-                                        }
                                     }
                                 </td>
                             </tr>
@@ -176,31 +236,17 @@
                 </table>
             </div>
         }
-        else
-        {
-            <div class="alert alert-light border mb-0">
-                No tienes citas asignadas.
-            </div>
-        }
     </div>
 }
 else
 {
-    <div class="bg-white border rounded-4 shadow-sm p-4 mt-4">
-        <h3 class="fw-semibold mb-2" style="color:#1e7e34;">Panel principal</h3>
-        <p class="text-muted mb-0">
-            Selecciona un módulo desde el menú para continuar.
-        </p>
+    <div class="card">
+        <div class="card-body civs-vacio">
+            <span class="civs-vacio-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+            </span>
+            <div class="civs-vacio-titulo">Bienvenido a CIVS</div>
+            <p class="civs-vacio-texto">Elegí un módulo en el menú lateral para comenzar.</p>
+        </div>
     </div>
-}
-
-@section Scripts {
-    <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
-    </script>
 }

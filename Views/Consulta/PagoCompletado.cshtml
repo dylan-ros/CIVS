@@ -1,7 +1,11 @@
 ﻿@model CIVS.Models.Factura
+@using CIVS.Models
 
 @{
     ViewData["Title"] = "Consulta completada";
+
+    var dte = Model.Dte;
+    var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
 }
 
 <div class="row g-3 mt-1 justify-content-center">
@@ -47,7 +51,35 @@
                         Q @Model.FacturaTotal.ToString("0.00")
                     </span>
                 </div>
+
+                @if (autorizado)
+                {
+                    <hr class="my-2" />
+                    <div class="small">
+                        <span class="text-muted d-block mb-1">Autorización SAT (FEL)</span>
+                        <span class="fw-semibold font-monospace text-break">@dte!.DteUuid</span>
+                    </div>
+                }
             </div>
+
+            @if (dte != null && dte.DteEsSimulado)
+            {
+                <div class="alert alert-danger py-2 small text-start">
+                    <strong>Sin validez fiscal.</strong>
+                    El DTE lo emitió el certificador simulado.
+                </div>
+            }
+            else if (dte != null && dte.DteEstado is EstadoDte.Pendiente or EstadoDte.Rechazado)
+            {
+                <!-- El cobro quedó bien, pero la factura todavía no es válida
+                     ante la SAT: quien cobró tiene que saberlo antes de entregar
+                     el documento al paciente. -->
+                <div class="alert alert-warning py-2 small text-start">
+                    <strong>Falta la autorización de la SAT.</strong>
+                    El pago quedó registrado, pero la factura electrónica no se emitió.
+                    Reintente desde Corte de Caja antes de entregarla al paciente.
+                </div>
+            }
 
             <div class="d-flex gap-2 justify-content-center">
                 <a asp-controller="Cita" asp-action="Index"

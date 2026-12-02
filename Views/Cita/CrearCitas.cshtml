@@ -1,4 +1,4 @@
-﻿@model CIVS.Models.Cita
+﻿@model CIVS.Models.ViewModels.CrearCitaViewModel
 
 @{
     ViewData["Title"] = "Programar cita";
@@ -6,12 +6,7 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (!ViewData.ModelState.IsValid)
@@ -267,6 +262,8 @@
 <form asp-action="CrearCitas" asp-controller="Cita" method="post" class="mt-3">
     @Html.AntiForgeryToken()
 
+    <div id="civsAviso" class="civs-aviso" role="status" aria-live="polite"></div>
+
     <input type="hidden" name="CitaFechaInicio" id="inputInicio" value="" />
     <input type="hidden" name="CitaFechafin" id="inputFin" value="" />
 
@@ -288,11 +285,7 @@
                 </h2>
 
                 <!-- Horario seleccionado -->
-                <div class="alert alert-light border mb-4" id="resumen-horario">
-                    <p class="text-muted small mb-0 text-center">
-                        Seleccioná un horario en el calendario →
-                    </p>
-                </div>
+                <div class="civs-horario" id="resumen-horario"></div>
 
                 <!-- Filtro por especialidad -->
                 <div class="mb-4">
@@ -412,8 +405,9 @@
                             id="btnGuardar" disabled>
                         Guardar cita
                     </button>
-                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
-                        Cancelar
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"
+                       title="Salir sin guardar la cita">
+                        Volver al listado
                     </a>
                 </div>
                 <p class="text-muted small mt-2 text-center" id="aviso-seleccion">
@@ -523,6 +517,16 @@
         const medicosData = @Html.Raw(ViewBag.MedicosJson ?? "[]");
 
         document.addEventListener('DOMContentLoaded', function () {
+            // Estado inicial de la tarjeta de horario
+            limpiarSeleccion();
+
+            // Escape quita el horario elegido
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && document.getElementById('inputInicio').value) {
+                    quitarSeleccion();
+                }
+            });
+
             inicializarCalendario();
             inicializarBuscadores();
 
@@ -581,12 +585,33 @@
             document.getElementById('inputInicio').value = formatLocal(inicio);
             document.getElementById('inputFin').value = formatLocal(fin);
 
+            const minutos = Math.round((fin - inicio) / 60000);
+
+            document.getElementById('resumen-horario').className = 'civs-horario civs-horario-ok';
             document.getElementById('resumen-horario').innerHTML = `
-                <p class="small mb-1 fw-semibold" style="color:#1e7e34;">Horario seleccionado</p>
-                <p class="small mb-0">
-                    <strong>Inicio:</strong> ${formatDisplay(inicio)}<br>
-                    <strong>Fin:</strong> ${formatDisplay(fin)}<br>
-                    <strong>Duración:</strong> ${Math.round((fin - inicio) / 60000)} min
+                <div class="civs-horario-cab">
+                    <span class="civs-horario-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                        Horario seleccionado
+                    </span>
+                    <button type="button" class="civs-horario-quitar" onclick="quitarSeleccion()"
+                            title="Quitar el horario seleccionado">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                        Quitar
+                    </button>
+                </div>
+
+                <div class="civs-horario-fecha">${formatDisplay(inicio)}</div>
+
+                <div class="civs-horario-rango">
+                    <strong>${pad(inicio.getHours())}:${pad(inicio.getMinutes())}</strong>
+                    <span>&rarr;</span>
+                    <strong>${pad(fin.getHours())}:${pad(fin.getMinutes())}</strong>
+                    <span class="civs-horario-dur">${minutos} min</span>
+                </div>
+
+                <p class="civs-horario-ayuda">
+                    Arrastrá el bloque para moverlo, o el borde inferior para cambiar la duración.
                 </p>`;
 
             document.getElementById('btnGuardar').disabled = false;
@@ -597,13 +622,55 @@
             document.getElementById('inputInicio').value = '';
             document.getElementById('inputFin').value = '';
 
+            document.getElementById('resumen-horario').className = 'civs-horario';
             document.getElementById('resumen-horario').innerHTML = `
-                <p class="text-muted small mb-0 text-center">
-                    Seleccioná un horario en el calendario →
-                </p>`;
+                <div class="civs-horario-vacio">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                    <div>
+                        <div class="fw-semibold">Sin horario seleccionado</div>
+                        <div class="small">Clic y arrastrá sobre el calendario para elegirlo.</div>
+                    </div>
+                </div>`;
 
             document.getElementById('btnGuardar').disabled = true;
             document.getElementById('aviso-seleccion').style.display = '';
+        }
+
+        /// Quita el horario elegido. Antes no había ninguna forma de hacerlo:
+        /// el clic sobre el bloque no hacía nada y "Cancelar" salía de la página.
+        function quitarSeleccion() {
+            if (eventoPreview) {
+                try { eventoPreview.remove(); } catch (e) { /* ya no estaba */ }
+                eventoPreview = null;
+            }
+
+            if (calendario) calendario.unselect();
+
+            limpiarSeleccion();
+            avisar('Horario quitado. Elegí otro en el calendario.', 'info');
+        }
+
+        /// Avisa que el espacio está ocupado. selectOverlap se dispara muchas
+        /// veces mientras se arrastra, así que el mensaje se limita a uno por vez.
+        let ocupadoTimer = null;
+        function avisarEspacioOcupado() {
+            if (ocupadoTimer) return;
+
+            ocupadoTimer = setTimeout(() => { ocupadoTimer = null; }, 1500);
+            avisar('Ese espacio ya está ocupado por otra cita. Elegí un horario libre.', 'alerta');
+        }
+
+        /// Aviso breve, no bloqueante. Reemplaza a los alert() del flujo.
+        let avisoTimer = null;
+        function avisar(texto, tipo) {
+            const caja = document.getElementById('civsAviso');
+            if (!caja) return;
+
+            caja.className = 'civs-aviso civs-aviso-' + (tipo || 'info') + ' visible';
+            caja.textContent = texto;
+
+            clearTimeout(avisoTimer);
+            avisoTimer = setTimeout(() => caja.classList.remove('visible'), 4000);
         }
 
         function validarHorarioPreview(inicio, fin) {
@@ -627,10 +694,10 @@
 
             eventoPreview = calendario.addEvent({
                 id: 'preview-cita',
-                title: '✦ Nueva cita',
+                title: 'Nueva cita · clic para quitar',
                 start: inicio,
                 end: fin,
-                color: '#6366f1',
+                color: '#2d8653',
                 textColor: '#fff',
                 classNames: ['fc-preview-event'],
                 editable: true,
@@ -933,14 +1000,24 @@
                 },
 
                 selectOverlap: function (event) {
-                    return event.display === 'background' ||
+                    const libre = event.display === 'background' ||
                         event.extendedProps.tipo === 'preview';
+
+                    // Antes el calendario simplemente no dejaba seleccionar y no
+                    // explicaba nada: parecía que la pantalla no respondía.
+                    if (!libre) avisarEspacioOcupado();
+
+                    return libre;
                 },
 
                 eventOverlap: function (stillEvent, movingEvent) {
                     if (movingEvent.extendedProps.tipo === 'preview') {
-                        return stillEvent.display === 'background' ||
+                        const libre = stillEvent.display === 'background' ||
                             stillEvent.extendedProps.tipo === 'preview';
+
+                        if (!libre) avisarEspacioOcupado();
+
+                        return libre;
                     }
 
                     return false;
@@ -969,23 +1046,20 @@
                     const minutos = (info.end - info.start) / 60000;
 
                     if (info.start < new Date()) {
-                        alert('No se puede agendar en una fecha u hora pasada.');
+                        avisar('No se puede agendar en una fecha u hora que ya pasó.', 'alerta');
                         calendario.unselect();
-                        limpiarSeleccion();
                         return;
                     }
 
                     if (minutos < 15) {
-                        alert('La cita debe durar al menos 15 minutos.');
+                        avisar('La cita debe durar al menos 15 minutos. Arrastrá un poco más.', 'alerta');
                         calendario.unselect();
-                        limpiarSeleccion();
                         return;
                     }
 
                     if (info.start.getDay() === 0) {
-                        alert('Solo se pueden agendar citas de lunes a sábado.');
+                        avisar('Los domingos no se atiende. Elegí de lunes a sábado.', 'alerta');
                         calendario.unselect();
-                        limpiarSeleccion();
                         return;
                     }
 
@@ -999,7 +1073,7 @@
                     }
 
                     if (!validarHorarioPreview(info.event.start, info.event.end)) {
-                        alert('El horario seleccionado no es válido.');
+                        avisar('Ese horario no es válido. Debe ser futuro, de lunes a sábado.', 'alerta');
                         info.revert();
                         return;
                     }
@@ -1014,7 +1088,7 @@
                     }
 
                     if (!validarHorarioPreview(info.event.start, info.event.end)) {
-                        alert('La duración u horario seleccionado no es válido.');
+                        avisar('La duración mínima es de 15 minutos.', 'alerta');
                         info.revert();
                         return;
                     }
@@ -1033,8 +1107,8 @@
                     }
 
                     if (tipo === 'preview') {
-                        // La cita temporal no se borra con clic para evitar confusión.
-                        // Si quieres borrarla, selecciona otro horario o presiona Cancelar.
+                        // Clic sobre el bloque = quitarlo. Es lo que la gente espera.
+                        quitarSeleccion();
                         return;
                     }
                 },
@@ -1090,25 +1164,47 @@
             tt.style.top = (e.clientY + 16) + 'px';
         }
 
+        /// Refresca las citas mostradas al cambiar de médico o especialidad,
+        /// CONSERVANDO el horario que el usuario ya eligió.
+        ///
+        /// Antes esta función borraba la selección sin avisar: si elegías primero
+        /// el horario y después el médico, el botón "Guardar cita" volvía a estar
+        /// deshabilitado y nada explicaba por qué.
         function recargarCalendario() {
-            if (eventoPreview) {
-                eventoPreview.remove();
-                eventoPreview = null;
-            }
+            if (!calendario) return;
 
-            limpiarSeleccion();
+            const inicio = document.getElementById('inputInicio').value;
+            const fin = document.getElementById('inputFin').value;
 
-            if (calendario) {
-                calendario.refetchEvents();
+            calendario.refetchEvents();
+
+            // Si había un horario elegido, se revisa que siga libre para el médico
+            // recién seleccionado.
+            if (inicio && fin) {
+                setTimeout(() => verificarDisponibilidad(new Date(inicio), new Date(fin)), 350);
             }
         }
 
-        setTimeout(function () {
-            const alertEl = document.querySelector('.alert.alert-success');
+        /// Avisa si el horario ya elegido choca con una cita del médico actual.
+        /// No lo borra: se lo deja al usuario, que decide si lo mueve.
+        function verificarDisponibilidad(inicio, fin) {
+            const choque = calendario.getEvents().some(ev => {
+                if (ev.extendedProps.tipo === 'preview') return false;
+                if (ev.display === 'background') return false;
+                if (!ev.start || !ev.end) return false;
 
-            if (alertEl) {
-                bootstrap.Alert.getOrCreateInstance(alertEl).close();
+                return ev.start < fin && ev.end > inicio;
+            });
+
+            const caja = document.getElementById('resumen-horario');
+
+            if (choque) {
+                caja.classList.add('civs-horario-choque');
+                avisar('Ese horario choca con otra cita de este médico. Elegí otro.', 'alerta');
+            } else {
+                caja.classList.remove('civs-horario-choque');
             }
-        }, 3000);
+        }
+
     </script>
 }

@@ -105,7 +105,7 @@
                     <label class="form-label fw-semibold small">
                         Signos vitales <span class="text-danger">*</span>
                     </label>
-                    <input name="ConsultaSignosVitales" class="form-control"
+                    <input name="ConsultaSignosVitales" maxlength="200" required class="form-control"
                            placeholder="Ej. PA: 120/80, FC: 72 lpm, T°: 36.5°C, SpO2: 98%"
                            required />
                 </div>
@@ -114,7 +114,7 @@
                     <label class="form-label fw-semibold small">
                         Notas clínicas / Síntomas <span class="text-danger">*</span>
                     </label>
-                    <textarea name="ConsultaNotasClinicas" class="form-control" rows="4"
+                    <textarea name="ConsultaNotasClinicas" maxlength="1000" required class="form-control" rows="4"
                               placeholder="Síntomas, evolución, hallazgos del examen físico..."
                               required></textarea>
                 </div>
@@ -123,7 +123,7 @@
                     <label class="form-label fw-semibold small">
                         Plan de tratamiento <span class="text-danger">*</span>
                     </label>
-                    <textarea name="ConsultaPlanTratamiento" class="form-control" rows="3"
+                    <textarea name="ConsultaPlanTratamiento" maxlength="1000" required class="form-control" rows="3"
                               placeholder="Plan de tratamiento, indicaciones y recomendaciones..."
                               required></textarea>
                 </div>

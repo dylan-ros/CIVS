@@ -13,8 +13,8 @@
     int totalPagadas = Convert.ToInt32(ViewBag.TotalPagadas ?? 0);
     int totalEmitidas = Convert.ToInt32(ViewBag.TotalEmitidas ?? 0);
 
-    string fecha = ViewBag.Fecha ?? DateTime.Now.ToString("yyyy-MM-dd");
-    string fechaDisplay = ViewBag.FechaDisplay ?? DateTime.Now.ToString("dd/MM/yyyy");
+    string fecha = ViewBag.Fecha ?? Reloj.Hoy.ToString("yyyy-MM-dd");
+    string fechaDisplay = ViewBag.FechaDisplay ?? Reloj.Hoy.ToString("dd/MM/yyyy");
 
     var metodos = ViewBag.PorMetodoPago as IEnumerable<dynamic>;
 
@@ -28,22 +28,12 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:430px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:430px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <style>
@@ -225,7 +215,7 @@
                     </span>
                 </div>
                 <div class="chart-wrap">
-                    <canvas id="graficaSemana"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaSemana"></canvas></div>
                 </div>
             </div>
         </div>
@@ -242,7 +232,7 @@
                     </span>
                 </div>
                 <div class="chart-wrap">
-                    <canvas id="graficaMes"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaMes"></canvas></div>
                 </div>
             </div>
         </div>
@@ -259,7 +249,7 @@
                     </span>
                 </div>
                 <div class="chart-wrap">
-                    <canvas id="graficaAnio"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaAnio"></canvas></div>
                 </div>
             </div>
         </div>
@@ -422,43 +412,100 @@
         const labelsAnio = @Html.Raw(labelsAnio);
         const dataAnio = @Html.Raw(dataAnio);
 
+        // ── Paleta y ajustes comunes de las gráficas ─────────────────────
+        // Antes no se definía ningún color: Chart.js las pintaba con su gris
+        // por defecto y los tres paneles se veían apagados.
+        const VERDE = '#2d8653';
+        const VERDE_OSCURO = '#1a5c38';
+        const GRIS_LINEA = '#eaf0f7';
+        const GRIS_TEXTO = '#6b7d96';
+
+        Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+        Chart.defaults.font.size = 11;
+        Chart.defaults.color = GRIS_TEXTO;
+
+        /// Degradado vertical para las barras y el área bajo la línea.
+        function degradado(ctx, alto, opacidad) {
+            const g = ctx.createLinearGradient(0, 0, 0, alto || 220);
+            g.addColorStop(0, `rgba(45, 134, 83, ${opacidad})`);
+            g.addColorStop(1, `rgba(45, 134, 83, ${opacidad * 0.12})`);
+            return g;
+        }
+
+        function formatearQ(valor) {
+            return 'Q ' + Number(valor || 0).toLocaleString('es-GT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
         function crearGrafica(id, labels, data, etiqueta, tipo = 'bar') {
             const canvas = document.getElementById(id);
             if (!canvas) return;
 
+            const ctx = canvas.getContext('2d');
+            const esLinea = tipo === 'line';
+
+            const dataset = {
+                label: etiqueta,
+                data: data,
+                borderColor: esLinea ? VERDE : 'transparent',
+                backgroundColor: esLinea
+                    ? degradado(ctx, canvas.height, 0.22)
+                    : degradado(ctx, canvas.height, 0.95),
+                borderWidth: esLinea ? 2.5 : 0,
+                borderRadius: esLinea ? 0 : 6,
+                maxBarThickness: 34,
+                tension: 0.38,
+                fill: esLinea,
+                pointRadius: esLinea ? 0 : undefined,
+                pointHoverRadius: esLinea ? 5 : undefined,
+                pointBackgroundColor: VERDE_OSCURO,
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointHoverBackgroundColor: VERDE_OSCURO
+            };
+
             new Chart(canvas, {
                 type: tipo,
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: etiqueta,
-                        data: data,
-                        borderWidth: 2,
-                        borderRadius: 8,
-                        tension: .35,
-                        fill: false
-                    }]
-                },
+                data: { labels: labels, datasets: [dataset] },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    animation: { duration: 550, easing: 'easeOutQuart' },
+                    layout: { padding: { top: 6 } },
                     plugins: {
-                        legend: {
-                            display: false
-                        },
+                        legend: { display: false },
                         tooltip: {
+                            backgroundColor: '#16202e',
+                            padding: 10,
+                            cornerRadius: 8,
+                            displayColors: false,
+                            titleFont: { weight: '600' },
                             callbacks: {
                                 label: function (context) {
-                                    return 'Q ' + Number(context.raw || 0).toFixed(2);
+                                    return formatearQ(context.raw);
                                 }
                             }
                         }
                     },
                     scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { maxRotation: 0, autoSkipPadding: 12 }
+                        },
                         y: {
                             beginAtZero: true,
+                            border: { display: false },
+                            grid: { color: GRIS_LINEA, drawTicks: false },
                             ticks: {
+                                padding: 8,
+                                maxTicksLimit: 5,
                                 callback: function (value) {
+                                    // Miles abreviados: Q 1.5k en vez de Q 1500
+                                    if (value >= 1000) return 'Q ' + (value / 1000) + 'k';
                                     return 'Q ' + value;
                                 }
                             }
@@ -472,11 +519,5 @@
         crearGrafica('graficaMes', labelsMes, dataMes, 'Ventas mes', 'line');
         crearGrafica('graficaAnio', labelsAnio, dataAnio, 'Ventas año', 'bar');
 
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3500);
     </script>
 }

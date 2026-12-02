@@ -1,4 +1,4 @@
-﻿@model List<CIVS.Models.Medicamento>
+﻿@model CIVS.Models.ViewModels.PaginaDe<CIVS.Models.Medicamento>
 
 @{
     ViewData["Title"] = "Medicamentos e insumos";
@@ -7,22 +7,12 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <div class="bg-white border rounded-4 shadow-sm p-4">
@@ -90,7 +80,7 @@
             Ingresá un término de búsqueda para consultar medicamentos e insumos.
         </div>
     }
-    else if (Model == null || !Model.Any())
+    else if (Model == null || Model.EstaVacia)
     {
         <div class="alert alert-light border mb-0">
             No se encontraron resultados para: <strong>@q</strong>.
@@ -113,7 +103,7 @@
                 </thead>
 
                 <tbody>
-                    @foreach (var m in Model)
+                    @foreach (var m in Model.Elementos)
                     {
                         var textoConfirmacion = m.MedicamentoEstado
                         ? "¿Desactivar este medicamento o insumo?"
@@ -205,7 +195,7 @@
         </div>
 
         <p class="text-muted small mb-0 mt-2">
-            @Model.Count resultado(s) encontrado(s) para «@q».
+            @Model.TotalElementos resultado(s) encontrado(s) para «@q».
         </p>
     }
 
@@ -213,11 +203,17 @@
 
 @section Scripts {
     <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }
+
+@await Html.PartialAsync("_Paginacion", new CIVS.Models.ViewModels.PaginacionViewModel
+{
+    PaginaActual = Model.PaginaActual,
+    TotalPaginas = Model.TotalPaginas,
+    Desde = Model.Desde,
+    Hasta = Model.Hasta,
+    Total = Model.TotalElementos,
+    Accion = "Index",
+    Controlador = "Medicamento",
+    Parametros = new Dictionary<string, string?> { ["q"] = ViewBag.Q as string }
+})

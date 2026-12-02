@@ -1,4 +1,4 @@
-﻿@model CIVS.Models.Paciente
+﻿@model CIVS.Models.ViewModels.PacienteViewModel
 
 @{
     ViewData["Title"] = "Editar paciente";
@@ -37,6 +37,13 @@
             <label asp-for="PacienteDPI" class="form-label">DPI</label>
             <input asp-for="PacienteDPI" class="form-control" />
             <span asp-validation-for="PacienteDPI" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="PacienteNIT" class="form-label">NIT (para facturar)</label>
+            <input asp-for="PacienteNIT" class="form-control" placeholder="Opcional" />
+            <span asp-validation-for="PacienteNIT" class="text-danger small"></span>
+            <div class="form-text">Vacío = consumidor final (CF).</div>
         </div>
 
         <div class="col-md-4">

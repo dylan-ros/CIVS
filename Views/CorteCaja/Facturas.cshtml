@@ -1,4 +1,5 @@
 ﻿@model List<CIVS.Models.Factura>
+@using CIVS.Models
 
 @{
     ViewData["Title"] = "Facturas";
@@ -84,6 +85,7 @@
                         <th>Paciente</th>
                         <th>Fecha</th>
                         <th>Estado</th>
+                        <th>SAT (FEL)</th>
                         <th>Método pago</th>
                         <th class="text-end">Total</th>
                         <th class="text-end">Acciones</th>
@@ -135,6 +137,46 @@
                                             Anulada
                                         </span>
                                         break;
+                                }
+                            </td>
+
+                            <!-- Estado del DTE: una factura cobrada sin autorizar
+                                 es un pendiente fiscal, y tiene que verse en el listado. -->
+                            <td>
+                                @if (f.Dte == null)
+                                {
+                                    <span class="text-muted small">—</span>
+                                }
+                                else
+                                {
+                                    @switch (f.Dte.DteEstado)
+                                    {
+                                        case EstadoDte.Certificado:
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle"
+                                                  title="@f.Dte.DteUuid">
+                                                @(f.Dte.DteEsSimulado ? "Simulado" : "Autorizado")
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Pendiente:
+                                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                                Sin autorizar
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Rechazado:
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                                                  title="@f.Dte.DteError">
+                                                Rechazado
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Anulado:
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                                Anulado
+                                            </span>
+                                            break;
+                                    }
                                 }
                             </td>
 

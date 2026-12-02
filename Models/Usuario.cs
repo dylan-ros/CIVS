@@ -34,6 +34,12 @@ namespace CIVS.Models
 
         public DateTime? SessionTokenExpiry { get; set; }
 
+        // ── Bloqueo por intentos fallidos ─────────────────────────────────────
+        public int UsuarioIntentosFallidos { get; set; } = 0;
+
+        /// <summary>Si tiene valor y es futuro, el login se rechaza sin verificar la contraseña.</summary>
+        public DateTime? UsuarioBloqueadoHasta { get; set; }
+
         // ── Reset de Contraseña ───────────────────────────────────────────────
         [StringLength(100)]
         public string? PasswordResetToken { get; set; }

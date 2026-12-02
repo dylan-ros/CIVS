@@ -1,0 +1,47 @@
+name: CI
+
+# Compila y ejecuta las pruebas en cada push y en cada pull request.
+on:
+  push:
+    branches: [master, develop]
+  pull_request:
+    branches: [master, develop]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Compilar y probar
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore CIVS.sln
+
+      - name: Compilar
+        # La app no debe compilar con errores; las advertencias no frenan el build.
+        run: dotnet build CIVS.sln --configuration Release --no-restore
+
+      - name: Ejecutar pruebas
+        run: >
+          dotnet test Tests/CIVS.Tests/CIVS.Tests.csproj
+          --configuration Release
+          --no-build
+          --verbosity normal
+          --logger "trx;LogFileName=resultados.trx"
+          --collect:"XPlat Code Coverage"
+
+      - name: Publicar resultados de las pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: Tests/CIVS.Tests/TestResults/
+          retention-days: 14

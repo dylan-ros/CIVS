@@ -1,25 +1,16 @@
-﻿@{
+﻿@model CIVS.Models.ViewModels.CrearRecetaLaboratorioViewModel
+@{
     ViewData["Title"] = "Crear receta médica";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 @if (!ViewData.ModelState.IsValid)
@@ -344,8 +335,9 @@
                                autocomplete="off"
                                placeholder="Buscar medicamento..." />
 
+                        <input type="hidden" name="Medicamentos.Index" value="${idActual}" />
                         <input type="hidden"
-                               name="MedicamentoId"
+                               name="Medicamentos[${idActual}].MedicamentoId"
                                id="MedicamentoId-${idActual}" />
 
                         <div id="resultadosMedicamento-${idActual}" class="autocomplete-box in-linea"></div>
@@ -353,22 +345,22 @@
 
                     <div class="col-md-2">
                         <label class="form-label">Dosis</label>
-                        <input name="Dosis" class="form-control" placeholder="Ej. 500 mg" />
+                        <input name="Medicamentos[${idActual}].Dosis" maxlength="100" class="form-control" placeholder="Ej. 500 mg" />
                     </div>
 
                     <div class="col-md-2">
                         <label class="form-label">Frecuencia</label>
-                        <input name="Frecuencia" class="form-control" placeholder="Ej. Cada 8h" />
+                        <input name="Medicamentos[${idActual}].Frecuencia" maxlength="100" class="form-control" placeholder="Ej. Cada 8h" />
                     </div>
 
                     <div class="col-md-2">
                         <label class="form-label">Duración</label>
-                        <input name="Duracion" class="form-control" placeholder="Ej. 7 días" />
+                        <input name="Medicamentos[${idActual}].Duracion" maxlength="100" class="form-control" placeholder="Ej. 7 días" />
                     </div>
 
                     <div class="col-md-2">
                         <label class="form-label">Indicaciones</label>
-                        <input name="Indicaciones" class="form-control" placeholder="Ej. Con comida" />
+                        <input name="Medicamentos[${idActual}].Indicaciones" maxlength="300" class="form-control" placeholder="Ej. Con comida" />
                     </div>
                 </div>`;
 
@@ -411,7 +403,7 @@
                 return;
             }
 
-            const medicamentosSeleccionados = Array.from(document.querySelectorAll('[name="MedicamentoId"]'))
+            const medicamentosSeleccionados = Array.from(document.querySelectorAll('[name$=".MedicamentoId"]'))
                 .filter(function (input) {
                     return input.value && input.value.trim() !== '';
                 });
@@ -423,11 +415,5 @@
             }
         });
 
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }

@@ -1,7 +1,11 @@
 ﻿@model CIVS.Models.Factura
+@using CIVS.Models
 
 @{
     ViewData["Title"] = "Detalle de factura";
+
+    var dte = Model.Dte;
+    var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
 }
 
 <div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
@@ -44,6 +48,12 @@
 
     <!-- Info del paciente -->
     <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <p class="text-muted small mb-1">NIT</p>
+            <p class="fw-semibold mb-0">
+                @(string.IsNullOrWhiteSpace(Model.Paciente.PacienteNIT) ? "CF" : Model.Paciente.PacienteNIT)
+            </p>
+        </div>
         <div class="col-md-3">
             <p class="text-muted small mb-1">DPI</p>
             <p class="fw-semibold mb-0">@Model.Paciente.PacienteDPI</p>
@@ -130,6 +140,168 @@
                 </div>
             }
         </div>
+    }
+
+    <hr class="my-3" />
+
+    <!-- Estado ante la SAT -->
+    <h3 class="h6 fw-semibold mb-2">Factura electrónica (FEL)</h3>
+
+    @if (dte == null)
+    {
+        <div class="alert alert-secondary d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                Esta factura no tiene Documento Tributario Electrónico.
+                @if (Model.FacturaEstado == EstadoFactura.Emitida)
+                {
+                    <span class="d-block small text-muted">
+                        El DTE se emite al cobrar la factura, no al generar el cargo.
+                    </span>
+                }
+            </div>
+
+            @if (Model.FacturaEstado == EstadoFactura.Pagada)
+            {
+                <form asp-action="ReintentarDte" method="post" class="m-0">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+                    <button type="submit" class="btn btn-sm btn-success">
+                        Emitir DTE ahora
+                    </button>
+                </form>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="border rounded-3 p-3 mb-3">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <p class="text-muted small mb-1">Número de autorización</p>
+                    <p class="fw-semibold mb-0 text-break font-monospace small">
+                        @(dte.DteUuid ?? "—")
+                    </p>
+                </div>
+
+                <div class="col-md-2">
+                    <p class="text-muted small mb-1">Estado</p>
+                    <p class="mb-0">
+                        @switch (dte.DteEstado)
+                        {
+                            case EstadoDte.Certificado:
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                    Autorizado
+                                </span>
+                                break;
+                            case EstadoDte.Pendiente:
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                    Pendiente
+                                </span>
+                                break;
+                            case EstadoDte.Rechazado:
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                    Rechazado
+                                </span>
+                                break;
+                            case EstadoDte.Anulado:
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                    Anulado
+                                </span>
+                                break;
+                        }
+                    </p>
+                </div>
+
+                <div class="col-md-2">
+                    <p class="text-muted small mb-1">Serie / Número</p>
+                    <p class="fw-semibold mb-0 small">
+                        @(dte.DteSerie ?? "—") / @(dte.DteNumero ?? "—")
+                    </p>
+                </div>
+
+                <div class="col-md-3">
+                    <p class="text-muted small mb-1">Certificado el</p>
+                    <p class="fw-semibold mb-0 small">
+                        @(dte.DteFechaCertificacion?.ToString("dd/MM/yyyy HH:mm") ?? "—")
+                    </p>
+                </div>
+            </div>
+
+            @if (dte.DteEsSimulado)
+            {
+                <div class="alert alert-danger mt-3 mb-0 py-2 small">
+                    <strong>Sin validez fiscal.</strong>
+                    Este DTE lo emitió el certificador simulado, para pruebas y demostraciones.
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(dte.DteError))
+            {
+                <div class="alert alert-warning mt-3 mb-0 py-2 small">
+                    <strong>Último error del certificador:</strong> @dte.DteError
+                </div>
+            }
+
+            @if (dte.DteEstado == EstadoDte.Anulado)
+            {
+                <div class="alert alert-secondary mt-3 mb-0 py-2 small">
+                    Anulado ante la SAT el
+                    @dte.DteFechaAnulacion?.ToString("dd/MM/yyyy HH:mm").
+                    @if (!string.IsNullOrWhiteSpace(dte.DteMotivoAnulacion))
+                    {
+                        <span>Motivo: @dte.DteMotivoAnulacion</span>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (dte.DteEstado is EstadoDte.Pendiente or EstadoDte.Rechazado)
+        {
+            <form asp-action="ReintentarDte" method="post" class="mb-3">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+                <button type="submit" class="btn btn-sm btn-success">
+                    Reintentar autorización ante la SAT
+                </button>
+                <span class="text-muted small ms-2">
+                    Intentos realizados: @dte.DteIntentos
+                </span>
+            </form>
+        }
+    }
+
+    @if (autorizado)
+    {
+        <!-- Anular exige motivo: la SAT lo pide en el documento de anulación. -->
+        <form asp-action="AnularFactura" method="post" class="border rounded-3 p-3 mb-3 bg-light">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+
+            <label for="motivo" class="form-label small fw-semibold mb-1">
+                Anular esta factura ante la SAT
+            </label>
+
+            <div class="d-flex gap-2 flex-wrap align-items-start">
+                <input type="text"
+                       id="motivo"
+                       name="motivo"
+                       maxlength="255"
+                       required
+                       class="form-control form-control-sm"
+                       style="max-width:420px;"
+                       placeholder="Motivo de la anulación" />
+
+                <button type="submit"
+                        class="btn btn-sm btn-outline-danger"
+                        onclick="return confirm('¿Anular la factura @Model.FacturaNumero ante la SAT? Esta acción no se puede deshacer.');">
+                    Anular DTE
+                </button>
+            </div>
+
+            <div class="form-text">
+                La anulación queda registrada ante la SAT y deja la factura fuera del corte de caja.
+            </div>
+        </form>
     }
 
     <hr class="my-3" />

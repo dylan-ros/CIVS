@@ -1,25 +1,16 @@
-﻿@{
+﻿@model CIVS.Models.ViewModels.CrearFacturaViewModel
+@{
     ViewData["Title"] = "Crear factura";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 @if (!ViewData.ModelState.IsValid)
@@ -35,8 +26,8 @@
 <form asp-action="CrearFactura" asp-controller="CorteCaja" method="post" class="mt-3" id="formCrearFactura">
     @Html.AntiForgeryToken()
 
-    <input type="hidden" name="PacienteId" id="PacienteId" />
-    <input type="hidden" name="CitaId" id="CitaId" />
+    <input type="hidden" asp-for="PacienteId" id="PacienteId" />
+    <input type="hidden" asp-for="CitaId" id="CitaId" />
 
     <div class="bg-white border rounded-4 shadow-sm p-4">
 
@@ -116,9 +107,9 @@
                 <!-- Método de pago -->
                 <div class="col-md-2">
                     <label class="form-label">Método de pago</label>
-                    <select name="MetodoPagoId" class="form-select" required>
+                    <select asp-for="MetodoPagoId" class="form-select" required>
                         <option value="">-- Seleccionar --</option>
-                        @foreach (var item in ViewBag.MetodosPago as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
+                        @foreach (var item in Model.MetodosPago)
                         {
                             <option value="@item.Value">@item.Text</option>
                         }
@@ -131,7 +122,7 @@
                         Referencia
                         <span class="text-muted fw-normal">(opcional)</span>
                     </label>
-                    <input name="PagoReferencia"
+                    <input asp-for="PagoReferencia"
                            class="form-control"
                            placeholder="No. de cheque..." />
                 </div>
@@ -244,9 +235,9 @@
 
 @section Scripts {
     <script>
-        const pacientes = @Html.Raw(ViewBag.PacientesJson ?? "[]");
-        const citas = @Html.Raw(ViewBag.CitasJson ?? "[]");
-        const medicamentos = @Html.Raw(ViewBag.MedicamentosJson ?? "[]");
+        const pacientes = @Html.Raw(Model.PacientesJson);
+        const citas = @Html.Raw(Model.CitasJson);
+        const medicamentos = @Html.Raw(Model.MedicamentosJson);
 
         let indice = 0;
 
@@ -510,15 +501,16 @@
                                onblur="setTimeout(function(){ document.getElementById('resultadosMedicamento-${idActual}').style.display = 'none'; }, 180)"
                                required />
 
-                        <input type="hidden" name="MedicamentoId" id="MedicamentoId-${idActual}" />
-                        <input type="hidden" name="DetalleDescripcion" id="Descripcion-${idActual}" />
+                        <input type="hidden" name="Lineas.Index" value="${idActual}" />
+                        <input type="hidden" name="Lineas[${idActual}].MedicamentoId" id="MedicamentoId-${idActual}" />
+                        <input type="hidden" name="Lineas[${idActual}].Descripcion" id="Descripcion-${idActual}" />
 
                         <div id="resultadosMedicamento-${idActual}" class="autocomplete-box in-linea"></div>
                     </div>
 
                     <div class="col-md-2">
                         <label class="form-label small">Cantidad</label>
-                        <input name="DetalleCantidad"
+                        <input name="Lineas[${idActual}].Cantidad"
                                type="number"
                                min="1"
                                value="1"
@@ -528,7 +520,7 @@
 
                     <div class="col-md-2">
                         <label class="form-label small">Precio unit. (Q)</label>
-                        <input name="DetallePrecioUnitario"
+                        <input name="Lineas[${idActual}].PrecioUnitario"
                                id="Precio-${idActual}"
                                type="number"
                                min="0"
@@ -540,7 +532,7 @@
 
                     <div class="col-md-2">
                         <label class="form-label small">Descuento (Q)</label>
-                        <input name="DetalleDescuento"
+                        <input name="Lineas[${idActual}].Descuento"
                                type="number"
                                min="0"
                                step="0.01"
@@ -586,9 +578,9 @@
             let subtotal = 0;
 
             lineas.forEach(function (linea) {
-                const cantidadInput = linea.querySelector('[name="DetalleCantidad"]');
-                const precioInput = linea.querySelector('[name="DetallePrecioUnitario"]');
-                const descuentoInput = linea.querySelector('[name="DetalleDescuento"]');
+                const cantidadInput = linea.querySelector('[name$=".Cantidad"]');
+                const precioInput = linea.querySelector('[name$=".PrecioUnitario"]');
+                const descuentoInput = linea.querySelector('[name$=".Descuento"]');
                 const totalInput = linea.querySelector('[id^="total-linea-"]');
 
                 const cantidad = parseFloat(cantidadInput?.value || 0);
@@ -622,7 +614,7 @@
                 return;
             }
 
-            const detalles = Array.from(document.querySelectorAll('[name="DetalleDescripcion"]'))
+            const detalles = Array.from(document.querySelectorAll('[name$=".Descripcion"]'))
                 .filter(function (input) {
                     return input.value && input.value.trim() !== '';
                 });
@@ -634,11 +626,5 @@
             }
         });
 
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }

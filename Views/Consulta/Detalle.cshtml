@@ -15,29 +15,19 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed;top:20px;right:20px;z-index:9999;min-width:320px;max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed;top:20px;right:20px;z-index:9999;min-width:320px;max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
 <div class="row g-3 mt-1">
 
     <!-- ── Columna izquierda: ficha ── -->
     <div class="col-lg-3">
-        <div class="bg-white border rounded-4 shadow-sm p-4">
+        <div class="bg-white border rounded-4 shadow-sm p-4 civs-ficha">
 
             <div class="d-flex align-items-center gap-2 mb-3">
                 <span class="badge rounded-pill"
@@ -104,11 +94,12 @@
 
             @if (tieneFactura)
             {
-                <div class="alert alert-success border rounded-4 shadow-sm mb-0">
+                @* no-toast: es información de estado permanente, no un aviso pasajero. *@
+                <div class="alert alert-success no-toast mb-0">
                     <div class="d-flex align-items-start gap-3">
-                        <div style="width:42px;height:42px;border-radius:50%;background:#d1fae5;color:#1a5c38;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;">
-                            🧾
-                        </div>
+                        <span class="civs-stat-icono" style="flex-shrink:0;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg>
+                        </span>
                         <div>
                             <h3 class="h6 fw-bold mb-1" style="color:#1a5c38;">
                                 Factura enviada a Corte de Caja
@@ -123,10 +114,59 @@
                 </div>
             }
 
+            <!-- ══════════ PESTAÑAS DE ATENCIÓN ══════════ -->
+            <ul class="nav civs-tabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-diagnosticos" type="button" role="tab">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 104.8 2H3a1 1 0 00-1 1v6a6 6 0 0012 0V3a1 1 0 00-1-1h-1.8a.3.3 0 10.1.3"/><path d="M8 15v1a6 6 0 006 6 6 6 0 006-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+                        Diagnósticos
+                        @if (diagnosticos != null && diagnosticos.Any())
+                        {
+                            <span class="civs-tab-badge">@diagnosticos.Count</span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-receta" type="button" role="tab">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a4.95 4.95 0 01-7-7l6-6a4.95 4.95 0 017 7z"/><path d="M8.5 8.5l7 7"/></svg>
+                        Receta
+                        @if (recetas != null && recetas.Any())
+                        {
+                            <span class="civs-tab-badge">@recetas.Count</span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-examenes" type="button" role="tab">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6l-5.6 9.3A2 2 0 005.1 21h13.8a2 2 0 001.7-3.7L15 8V2"/><path d="M8 2h8"/></svg>
+                        Exámenes
+                        @if (ordenes != null && ordenes.Any())
+                        {
+                            <span class="civs-tab-badge">@ordenes.Count</span>
+                        }
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-seguimiento" type="button" role="tab">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                        Seguimiento
+                    </button>
+                </li>
+                <li class="nav-item ms-auto" role="presentation">
+                    <button class="nav-link civs-tab-cierre" data-bs-toggle="tab" data-bs-target="#tab-finalizar" type="button" role="tab">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                        Finalizar
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+
             <!-- ── Diagnósticos ── -->
+            <div class="tab-pane fade show active" id="tab-diagnosticos" role="tabpanel">
             <div class="bg-white border rounded-4 shadow-sm p-4">
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">🩺 Diagnósticos</h3>
+                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Diagnósticos de la consulta</h3>
 
                     @if (!tieneFactura)
                     {
@@ -222,10 +262,13 @@
                 }
             </div>
 
+            </div>
+
             <!-- ── Receta médica ── -->
+            <div class="tab-pane fade" id="tab-receta" role="tabpanel">
             <div class="bg-white border rounded-4 shadow-sm p-4">
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">💊 Receta médica</h3>
+                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Receta médica</h3>
 
                     @if (!tieneFactura)
                     {
@@ -310,10 +353,13 @@
                 }
             </div>
 
+            </div>
+
             <!-- ── Órdenes de examen ── -->
+            <div class="tab-pane fade" id="tab-examenes" role="tabpanel">
             <div class="bg-white border rounded-4 shadow-sm p-4">
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">🔬 Órdenes de examen</h3>
+                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Órdenes de examen</h3>
 
                     @if (!tieneFactura)
                     {
@@ -396,10 +442,13 @@
                 }
             </div>
 
+            </div>
+
             <!-- ── Cita de seguimiento ── -->
+            <div class="tab-pane fade" id="tab-seguimiento" role="tabpanel">
             <div class="bg-white border rounded-4 shadow-sm p-4">
                 <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">📅 Cita de seguimiento</h3>
+                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Cita de seguimiento</h3>
 
                     <button type="button" class="btn btn-sm btn-outline-success"
                             onclick="toggleSeccion('seccionSeguimiento')">
@@ -459,7 +508,10 @@
                 </div>
             </div>
 
+            </div>
+
             <!-- ── Finalizar y enviar a caja ── -->
+            <div class="tab-pane fade" id="tab-finalizar" role="tabpanel">
             <div class="bg-white border rounded-4 shadow-sm p-4">
                 @if (tieneFactura)
                 {
@@ -501,6 +553,9 @@
                     </div>
                 }
             </div>
+            </div>
+
+            </div><!-- /tab-content -->
 
         </div>
     </div>
@@ -584,23 +639,33 @@
                 <button type="button" class="btn-close position-absolute top-0 end-0 m-1"
                         style="font-size:.6rem;"
                         onclick="eliminarMedicamento(this)"></button>
+                <input type="hidden" name="Medicamentos.Index" value="${indiceMed}" />
                 <div class="row g-2">
                     <div class="col-md-4">
-                        <select name="MedicamentoId" class="form-select form-select-sm" required>
+                        <select name="Medicamentos[${indiceMed}].MedicamentoId"
+                                class="form-select form-select-sm" required>
                             <option value="">-- Medicamento --</option>${opciones}
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <input name="Dosis" class="form-control form-control-sm" placeholder="Dosis" />
+                        <input name="Medicamentos[${indiceMed}].Dosis"
+                               maxlength="100"
+                               class="form-control form-control-sm" placeholder="Dosis" />
                     </div>
                     <div class="col-md-2">
-                        <input name="Frecuencia" class="form-control form-control-sm" placeholder="Frecuencia" />
+                        <input name="Medicamentos[${indiceMed}].Frecuencia"
+                               maxlength="100"
+                               class="form-control form-control-sm" placeholder="Frecuencia" />
                     </div>
                     <div class="col-md-2">
-                        <input name="Duracion" class="form-control form-control-sm" placeholder="Duración" />
+                        <input name="Medicamentos[${indiceMed}].Duracion"
+                               maxlength="100"
+                               class="form-control form-control-sm" placeholder="Duración" />
                     </div>
                     <div class="col-md-2">
-                        <input name="Indicaciones" class="form-control form-control-sm" placeholder="Indicaciones" />
+                        <input name="Medicamentos[${indiceMed}].Indicaciones"
+                               maxlength="300"
+                               class="form-control form-control-sm" placeholder="Indicaciones" />
                     </div>
                 </div>`;
 
@@ -638,9 +703,5 @@
         });
 
         // Auto-cerrar alertas
-        setTimeout(() => {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(a => bootstrap.Alert.getOrCreateInstance(a)?.close());
-        }, 4000);
     </script>
 }

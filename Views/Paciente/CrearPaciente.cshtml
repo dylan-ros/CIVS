@@ -1,17 +1,11 @@
-﻿@model CIVS.Models.Paciente
+﻿@model CIVS.Models.ViewModels.PacienteViewModel
+@{ ViewData["Title"] = "Nuevo paciente"; }
 
-<h2>Crear Paciente</h2>
 
 @if (TempData["Success"] != null)
 {
-    <div style="position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 320px; max-width: 420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
-<!---------------------------------------->
 
 <form asp-action="CrearPaciente" method="post" class="mt-3">
     <div class="bg-white border rounded-4 shadow-sm p-4">
@@ -49,6 +43,15 @@
                     <label asp-for="PacienteDPI" class="form-label">DPI</label>
                     <input asp-for="PacienteDPI" class="form-control" placeholder="13 dígitos" />
                     <span asp-validation-for="PacienteDPI" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-4">
+                    <label asp-for="PacienteNIT" class="form-label">NIT (para facturar)</label>
+                    <input asp-for="PacienteNIT" class="form-control" placeholder="Opcional" />
+                    <span asp-validation-for="PacienteNIT" class="text-danger"></span>
+                    <div class="form-text">
+                        Si se deja vacío, las facturas se emiten a consumidor final (CF).
+                    </div>
                 </div>
 
                 <div class="col-md-4">
@@ -125,12 +128,6 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         /*Validacion de 3s del mensaje de exito de creacion de paciente*/ 
-        setTimeout(function () {
-            const alertEl = document.querySelector('.alert.alert-success');
-            if (alertEl) {
-                const bsAlert = bootstrap.Alert.getOrCreateInstance(alertEl);
-                bsAlert.close();
-            }
-        }, 3000);
+
     </script>
 }

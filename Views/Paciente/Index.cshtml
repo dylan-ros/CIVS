@@ -1,142 +1,178 @@
-﻿@model List<CIVS.Models.Paciente>
-
+﻿@model CIVS.Models.ViewModels.PaginaDe<CIVS.Models.Paciente>
 @{
-    ViewData["Title"] = "Consulta de pacientes";
+    ViewData["Title"] = "Pacientes";
     var q = ViewBag.Q as string;
+    var hayBusqueda = !string.IsNullOrWhiteSpace(q);
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4">
-
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill" style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Front Office
-                </span>
-                <span class="text-muted small">Pacientes</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Consulta de pacientes
-            </h2>
-
-            <p class="text-muted mb-0">
-                Buscá por DPI, nombre, apellido, teléfono, correo o dirección.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2">
-            <a asp-action="CrearPaciente" class="btn btn-primary">+ Nuevo paciente</a>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87" /></svg>
+            </span>
+            Pacientes
+        </h1>
+        <p class="civs-page-sub">
+            Expedientes registrados en la clínica. Buscá por DPI, nombre, teléfono o correo.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <a asp-action="CrearPaciente" class="btn btn-primary btn-icono">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        Nuevo paciente
+    </a>
+</div>
 
-    <form method="get" class="row g-2 align-items-end mb-3">
-        <div class="col-12 col-md-6">
-            <label class="form-label">Buscar</label>
-            <input name="q" value="@q" class="form-control" placeholder="Ej. 1234567890101, Juan, +502..." />
-        </div>
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <div>@TempData["Success"]</div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+    </div>
+}
 
-        <div class="col-12 col-md-auto">
-            <button type="submit" class="btn btn-outline-primary w-100">Buscar</button>
-        </div>
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <div>@TempData["Error"]</div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+    </div>
+}
 
-        <div class="col-12 col-md-auto">
-            <a asp-action="Index" class="btn btn-outline-secondary w-100">Limpiar</a>
-        </div>
-    </form>
+<!-- ══════════════ BUSCADOR ══════════════ -->
+<form asp-action="Index" method="get" class="civs-toolbar">
+    <div class="civs-buscador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+        <input type="search" name="q" value="@q" class="form-control"
+               placeholder="Buscar por DPI, nombre, teléfono o correo..." autocomplete="off" />
+    </div>
 
+    <button type="submit" class="btn btn-primary">Buscar</button>
 
-
-
-
-
-    @{
-        var a = ViewBag.Q as string;
-    }
-
-    @if (string.IsNullOrWhiteSpace(a))
+    @if (hayBusqueda)
     {
-        <div class="alert alert-light border mb-0">
-            Sin búsquedas...
+        <a asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+    }
+</form>
+
+<!-- ══════════════ LISTADO ══════════════ -->
+<div class="card">
+
+    @if (Model == null || Model.EstaVacia)
+    {
+        <div class="civs-vacio">
+            <span class="civs-vacio-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+            </span>
+
+            @if (hayBusqueda)
+            {
+                <div class="civs-vacio-titulo">Sin resultados para «@q»</div>
+                <p class="civs-vacio-texto">
+                    Probá con otro DPI, nombre o teléfono.
+                    <a asp-action="Index">Ver todos los pacientes</a>
+                </p>
+            }
+            else
+            {
+                <div class="civs-vacio-titulo">Todavía no hay pacientes</div>
+                <p class="civs-vacio-texto">
+                    Registrá el primer expediente para empezar.
+                </p>
+                <a asp-action="CrearPaciente" class="btn btn-primary btn-sm mt-3">Nuevo paciente</a>
+            }
         </div>
     }
     else
     {
-        if (Model == null || !Model.Any())
-        {
-            <div class="alert alert-light border mb-0">
-                No se encontraron pacientes para: <strong>@a</strong>.
-            </div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Paciente</th>
+                        <th class="d-none d-md-table-cell">DPI</th>
+                        <th class="d-none d-lg-table-cell">Contacto</th>
+                        <th class="d-none d-xl-table-cell">Nacimiento</th>
+                        <th style="width:110px;">Estado</th>
+                        <th style="width:180px;" class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Elementos)
+                    {
+                        var iniciales = $"{(p.PacienteNombres.Length > 0 ? p.PacienteNombres[0] : 'P')}{(p.PacienteApellido.Length > 0 ? p.PacienteApellido[0] : ' ')}".Trim().ToUpper();
+                        var edad = (int)((DateTime.Today - p.PacienteNacimiento).TotalDays / 365.25);
+
                         <tr>
-                            <th>DPI</th>
-                            <th>Nombre</th>
-                            <th>Teléfono</th>
-                            <th>Correo</th>
-                            <th>Dirección</th>
-                            <th>Fecha nac.</th>
-                            <th>Estado</th>
-                            <th class="text-end">Acciones</th>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="civs-avatar" style="width:34px;height:34px;font-size:.75rem;">@iniciales</span>
+                                    <div>
+                                        <div class="fw-semibold">@p.PacienteNombres @p.PacienteApellido</div>
+                                        <div class="small text-muted d-md-none">@p.PacienteDPI</div>
+                                        <div class="small text-muted d-none d-md-block">@edad años</div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td class="d-none d-md-table-cell tabular text-muted">@p.PacienteDPI</td>
+
+                            <td class="d-none d-lg-table-cell">
+                                <div class="small">@p.PacienteTelefono</div>
+                                <div class="small text-muted">@p.PacienteCorreo</div>
+                            </td>
+
+                            <td class="d-none d-xl-table-cell text-muted small tabular">
+                                @p.PacienteNacimiento.ToString("dd/MM/yyyy")
+                            </td>
+
+                            <td>
+                                @if (p.PacienteEstado)
+                                {
+                                    <span class="civs-chip civs-chip-exito">Activo</span>
+                                }
+                                else
+                                {
+                                    <span class="civs-chip civs-chip-neutro">Inactivo</span>
+                                }
+                            </td>
+
+                            <td>
+                                <div class="civs-acciones">
+                                <a asp-action="EditarPaciente" asp-route-id="@p.PacienteId"
+                                   class="btn btn-sm btn-outline-secondary">Editar</a>
+
+                                <form asp-action="ActivarDesactivar" asp-route-id="@p.PacienteId"
+                                      method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="btn btn-sm @(p.PacienteEstado ? "btn-outline-danger" : "btn-outline-success")"
+                                            onclick="return confirm('@(p.PacienteEstado ? "¿Desactivar" : "¿Activar") a @p.PacienteNombres @p.PacienteApellido?')">
+                                        @(p.PacienteEstado ? "Desactivar" : "Activar")
+                                    </button>
+                                </form>
+                                </div>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var p in Model)
-                        {
-                            <tr>
-                                <td class="fw-semibold">@p.PacienteDPI</td>
-                                <td>@p.PacienteNombres @p.PacienteApellido</td>
-                                <td>@p.PacienteTelefono</td>
-                                <td>@(string.IsNullOrWhiteSpace(p.PacienteCorreo) ? "-" : p.PacienteCorreo)</td>
-                                <td>@p.PacienteNacimiento.ToString("dd/MM/yyyy")</td>
-
-                                <td>
-                                    @if (p.PacienteEstado)
-                                    {
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                            Activo
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                                            Inactivo
-                                        </span>
-                                    }
-                                </td>
-
-                                <td class="text-end">
-                                    <a asp-action="EditarPaciente"
-                                       asp-route-id="@p.PacienteId"
-                                       class="btn btn-sm btn-outline-primary">
-                                        Editar
-                                    </a>
-
-                                    <form asp-action="ActivarDesactivar" method="post" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@p.PacienteId" />
-
-                                        <button type="submit"
-                                                class="btn btn-sm @(p.PacienteEstado ? "btn-outline-secondary" : "btn-outline-success")"
-                                                onclick="return confirm('@(p.PacienteEstado ? "¿Desactivar este paciente?" : "¿Activar este paciente?")')">
-                                            @(p.PacienteEstado ? "Desactivar" : "Activar")
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+                    }
+                </tbody>
+            </table>
+        </div>
     }
-
-
-
 </div>
+
+@if (Model != null && !Model.EstaVacia)
+{
+    @await Html.PartialAsync("_Paginacion", new CIVS.Models.ViewModels.PaginacionViewModel
+    {
+        PaginaActual = Model.PaginaActual,
+        TotalPaginas = Model.TotalPaginas,
+        Desde = Model.Desde,
+        Hasta = Model.Hasta,
+        Total = Model.TotalElementos,
+        Accion = "Index",
+        Controlador = "Paciente",
+        Parametros = new Dictionary<string, string?> { ["q"] = q }
+    })
+}

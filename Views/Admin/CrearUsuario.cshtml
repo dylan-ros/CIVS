@@ -1,15 +1,11 @@
-﻿@{
+﻿@model CIVS.Models.ViewModels.CrearUsuarioViewModel
+@{
     ViewData["Title"] = "Crear usuario";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (!ViewData.ModelState.IsValid)
@@ -52,12 +48,12 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Nombres</label>
-                    <input name="UsuarioNombres" id="inputNombres" class="form-control"
+                    <input asp-for="UsuarioNombres" id="inputNombres" class="form-control"
                            placeholder="Ej. Dylan Gabriel" required />
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Apellidos</label>
-                    <input name="UsuarioApellidos" id="inputApellidos" class="form-control"
+                    <input asp-for="UsuarioApellidos" id="inputApellidos" class="form-control"
                            placeholder="Ej. Rosales Cabrera" required />
                 </div>
             </div>
@@ -72,21 +68,21 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Username</label>
-                    <input name="UsuarioUsername" id="inputUsername"
+                    <input asp-for="UsuarioUsername" id="inputUsername"
                            class="form-control" readonly
                            style="background:#f8fdfb; color:#1a5c38; font-weight:600;" />
                     <div class="form-text">Se genera automáticamente.</div>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Correo electrónico</label>
-                    <input name="UsuarioEmail" id="inputEmail" type="email"
+                    <input asp-for="UsuarioEmail" id="inputEmail" type="email"
                            class="form-control" readonly required
                            style="background:#f8fdfb; color:#1a5c38; font-weight:600;" />
                     <div class="form-text">Se genera automáticamente.</div>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Contraseña</label>
-                    <input name="UsuarioPassword" type="password" class="form-control"
+                    <input asp-for="UsuarioPassword" type="password" class="form-control"
                            placeholder="Mínimo 6 caracteres" required />
                     <div class="form-text">Se almacenará cifrada.</div>
                 </div>
@@ -99,10 +95,10 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Rol</label>
-                    <select name="RolId" id="selectRol" class="form-select" required
+                    <select asp-for="RolId" id="selectRol" class="form-select" required
                             onchange="toggleCamposMedico()">
                         <option value="">-- Seleccionar rol --</option>
-                        @foreach (var item in ViewBag.Roles as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
+                        @foreach (var item in Model.Roles)
                         {
                             <option value="@item.Value">@item.Text</option>
                         }
@@ -126,12 +122,12 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label">Especialidad</label>
-                        <select name="EspecialidadId" id="selectEspecialidad"
+                        <select asp-for="EspecialidadId" id="selectEspecialidad"
                                 class="form-select">
                             <option value="">-- Seleccionar especialidad --</option>
-                            @if (ViewBag.Especialidades != null)
+                            @if (Model.Especialidades != null)
                             {
-                                @foreach (var item in ViewBag.Especialidades as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
+                                @foreach (var item in Model.Especialidades)
                                 {
                                     <option value="@item.Value">@item.Text</option>
                                 }
@@ -140,12 +136,12 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">No. de colegiado</label>
-                        <input name="MedicoColegiado" class="form-control"
+                        <input asp-for="MedicoColegiado" class="form-control"
                                placeholder="Ej. 12345" />
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Teléfono</label>
-                        <input name="MedicoTelefono" class="form-control"
+                        <input asp-for="MedicoTelefono" class="form-control"
                                placeholder="Ej. 5555-1234" />
                     </div>
                 </div>
@@ -228,9 +224,5 @@
         }
 
         // Auto-cerrar toast
-        setTimeout(function () {
-            const alertEl = document.querySelector('.alert.alert-success');
-            if (alertEl) bootstrap.Alert.getOrCreateInstance(alertEl).close();
-        }, 3000);
     </script>
 }

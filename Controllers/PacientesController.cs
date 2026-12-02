@@ -1,5 +1,7 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Services.Interfaces;
+using CIVS.Models.ViewModels;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,15 +14,25 @@ namespace CIVS.Controllers
     {
         private readonly AppDbContext _context;
 
-        public PacienteController(AppDbContext context)
+        private readonly IAuditoriaService _auditoria;
+
+        private readonly IRelojClinica _reloj;
+
+        public PacienteController(AppDbContext context,
+            IAuditoriaService auditoria,
+            IRelojClinica reloj)
         {
             _context = context;
+            _auditoria = auditoria;
+            _reloj = reloj;
         }
 
         // GET: Paciente (Consulta de pacientes + buscador)
-        public async Task<IActionResult> Index(string? q)
+        public async Task<IActionResult> Index(string? q, int pagina = 1)
         {
-            var query = _context.Pacientes.AsQueryable();
+            // AsNoTracking: es un listado de solo lectura, no hace falta que EF
+            // mantenga copias para detectar cambios.
+            var query = _context.Pacientes.AsNoTracking().AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -36,9 +48,9 @@ namespace CIVS.Controllers
                     (p.PacienteDireccion != null && p.PacienteDireccion.Contains(q)));
             }
 
-            var pacientes = await query
-                .OrderByDescending(p => p.PacienteFechaRegistro)
-                .ToListAsync();
+            var pacientes = await PaginaDe<Paciente>.CrearAsync(
+                query.OrderByDescending(p => p.PacienteFechaRegistro),
+                pagina);
 
             ViewBag.Q = q;
             return View(pacientes); // Views/Paciente/Index.cshtml
@@ -53,14 +65,42 @@ namespace CIVS.Controllers
         // POST: Paciente/CrearPaciente (crear)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearPaciente(Paciente paciente)
+        public async Task<IActionResult> CrearPaciente(PacienteViewModel paciente)
         {
+            var dpi = paciente.PacienteDPI?.Trim() ?? string.Empty;
+
+            // El DPI identifica al paciente: no puede repetirse. Antes no se
+            // validaba y se podían crear dos fichas para la misma persona.
+            if (await _context.Pacientes.AnyAsync(x => x.PacienteDPI == dpi))
+            {
+                ModelState.AddModelError(nameof(paciente.PacienteDPI),
+                    "Ya existe un paciente registrado con ese DPI.");
+            }
+
             if (!ModelState.IsValid)
                 return View(paciente);
 
-            paciente.PacienteEstado = true;
+            _context.Pacientes.Add(new Paciente
+            {
+                PacienteDPI = dpi,
+                PacienteNIT = NormalizarNit(paciente.PacienteNIT),
+                PacienteNombres = paciente.PacienteNombres.Trim(),
+                PacienteApellido = paciente.PacienteApellido.Trim(),
+                PacienteTelefono = paciente.PacienteTelefono.Trim(),
+                PacienteCorreo = paciente.PacienteCorreo.Trim(),
+                PacienteDireccion = paciente.PacienteDireccion.Trim(),
+                PacienteNacimiento = paciente.PacienteNacimiento,
+                PacienteEstadoCivil = paciente.PacienteEstadoCivil?.Trim(),
+                PacienteEstado = true,
+                PacienteFechaRegistro = _reloj.Ahora
+            });
 
-            _context.Pacientes.Add(paciente);
+            _auditoria.Registrar(
+                "CREATE",
+                "Paciente",
+                null,
+                $"Registró al paciente: {paciente.PacienteNombres} {paciente.PacienteApellido} (DPI {dpi}).");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Paciente creado exitosamente.";
@@ -75,31 +115,57 @@ namespace CIVS.Controllers
             if (paciente == null)
                 return NotFound();
 
-            return View(paciente); // Views/Paciente/EditarPaciente.cshtml
+            return View(new PacienteViewModel
+            {
+                PacienteId = paciente.PacienteId,
+                PacienteDPI = paciente.PacienteDPI,
+                PacienteNIT = paciente.PacienteNIT,
+                PacienteNombres = paciente.PacienteNombres,
+                PacienteApellido = paciente.PacienteApellido,
+                PacienteTelefono = paciente.PacienteTelefono,
+                PacienteCorreo = paciente.PacienteCorreo,
+                PacienteDireccion = paciente.PacienteDireccion,
+                PacienteNacimiento = paciente.PacienteNacimiento,
+                PacienteEstadoCivil = paciente.PacienteEstadoCivil
+            }); // Views/Paciente/EditarPaciente.cshtml
         }
 
         // POST: Paciente/EditarPaciente/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditarPaciente(int id, Paciente datos)
+        public async Task<IActionResult> EditarPaciente(int id, PacienteViewModel datos)
         {
             var paciente = await _context.Pacientes.FindAsync(id);
 
             if (paciente == null)
                 return NotFound();
 
+            var dpi = datos.PacienteDPI?.Trim() ?? string.Empty;
+
+            // El DPI puede quedarse igual, pero no puede pisar el de otro paciente.
+            if (await _context.Pacientes.AnyAsync(x => x.PacienteDPI == dpi && x.PacienteId != id))
+            {
+                ModelState.AddModelError(nameof(datos.PacienteDPI),
+                    "Ya existe otro paciente registrado con ese DPI.");
+            }
+
             if (!ModelState.IsValid)
+            {
+                datos.PacienteId = id;
                 return View(datos);
+            }
 
-            paciente.PacienteDPI = datos.PacienteDPI;
-            paciente.PacienteNombres = datos.PacienteNombres;
-            paciente.PacienteApellido = datos.PacienteApellido;
-            paciente.PacienteTelefono = datos.PacienteTelefono;
-            paciente.PacienteCorreo = datos.PacienteCorreo;
-            paciente.PacienteDireccion = datos.PacienteDireccion;
+            paciente.PacienteDPI = dpi;
+            paciente.PacienteNIT = NormalizarNit(datos.PacienteNIT);
+            paciente.PacienteNombres = datos.PacienteNombres.Trim();
+            paciente.PacienteApellido = datos.PacienteApellido.Trim();
+            paciente.PacienteTelefono = datos.PacienteTelefono.Trim();
+            paciente.PacienteCorreo = datos.PacienteCorreo.Trim();
+            paciente.PacienteDireccion = datos.PacienteDireccion.Trim();
             paciente.PacienteNacimiento = datos.PacienteNacimiento;
+            paciente.PacienteEstadoCivil = datos.PacienteEstadoCivil?.Trim();
 
-            await RegistrarAuditoriaAsync(
+            _auditoria.Registrar(
                 "UPDATE",
                 "Paciente",
                 paciente.PacienteId.ToString(),
@@ -127,7 +193,7 @@ namespace CIVS.Controllers
             string accion = paciente.PacienteEstado ? "ACTIVATE" : "DEACTIVATE";
             string estadoTexto = paciente.PacienteEstado ? "activó" : "desactivó";
 
-            await RegistrarAuditoriaAsync(
+            _auditoria.Registrar(
                 accion,
                 "Paciente",
                 paciente.PacienteId.ToString(),
@@ -143,47 +209,24 @@ namespace CIVS.Controllers
             return RedirectToAction(nameof(Index), new { q = paciente.PacienteDPI });
         }
 
-        // ── Helpers de auditoría ────────────────────────────────────────────────
-        private async Task RegistrarAuditoriaAsync(string accion, string entidad, string entidadId, string descripcion)
+        /// <summary>
+        /// Deja el NIT como lo exige el regimen FEL: sin guiones ni espacios y
+        /// con la K de verificacion en mayuscula. Un NIT con guion es el rechazo
+        /// mas comun del certificador, asi que se limpia al guardar y no al
+        /// facturar.
+        /// </summary>
+        private static string? NormalizarNit(string? nit)
         {
-            var usuarioId = await ObtenerUsuarioActualIdAsync();
-
-            _context.Auditorias.Add(new Auditoria
-            {
-                UsuarioId = usuarioId,
-                AuditoriaAccion = accion,
-                AuditoriaEntidad = entidad,
-                AuditoriaEntidadId = entidadId,
-                AuditoriaDescripcion = descripcion,
-                AuditoriaFecha = DateTime.Now
-            });
-        }
-
-        private async Task<int?> ObtenerUsuarioActualIdAsync()
-        {
-            var username = User.Identity?.Name;
-
-            if (string.IsNullOrWhiteSpace(username))
-            {
-                username =
-                    User.FindFirst(ClaimTypes.Name)?.Value ??
-                    User.FindFirst(ClaimTypes.Email)?.Value ??
-                    User.FindFirst("UsuarioUsername")?.Value;
-            }
-
-            if (string.IsNullOrWhiteSpace(username))
+            if (string.IsNullOrWhiteSpace(nit))
                 return null;
 
-            return await _context.Usuarios
-                .Where(u => u.UsuarioUsername == username || u.UsuarioEmail == username)
-                .Select(u => (int?)u.UsuarioId)
-                .FirstOrDefaultAsync();
+            var limpio = new string(nit
+                .Where(c => char.IsDigit(c) || c is 'k' or 'K')
+                .ToArray())
+                .ToUpperInvariant();
+
+            return limpio.Length == 0 ? null : limpio;
         }
-
-
-
-
-
 
     }
 }

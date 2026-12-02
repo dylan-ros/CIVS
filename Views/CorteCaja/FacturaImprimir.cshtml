@@ -1,9 +1,22 @@
 ﻿@model CIVS.Models.Factura
+@using CIVS.Models
+@using CIVS.Services.Fel
+@inject Microsoft.Extensions.Options.IOptions<OpcionesFel> OpcionesFel
+@{ ViewData["Title"] = "Factura"; }
 
 @{
     Layout = null;
 
     var pagoActivo = Model.Pagos?.FirstOrDefault(p => p.PagoEstado);
+
+    // Datos del emisor tal como estan inscritos en la SAT. La representacion
+    // impresa del DTE esta obligada a mostrarlos.
+    var emisor = OpcionesFel.Value.Emisor;
+    var felHabilitado = OpcionesFel.Value.Habilitado;
+
+    var dte = Model.Dte;
+    var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
+    var anulado = dte != null && dte.DteEstado == EstadoDte.Anulado;
 }
 
 <!DOCTYPE html>
@@ -200,6 +213,42 @@
             font-weight: bold;
         }
 
+        .aviso {
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .aviso-rojo {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .aviso-amarillo {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+
+        .fel-box {
+            border: 1px solid #bbf7d0;
+            background: #f0fdf4;
+            border-radius: 10px;
+            padding: 14px;
+        }
+
+        .fel-uuid {
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 0.4px;
+            word-break: break-all;
+        }
+
         .footer {
             margin-top: 34px;
             border-top: 1px solid #e5e7eb;
@@ -246,9 +295,11 @@
 
         <div class="header">
             <div class="brand">
-                <h1>CIVS</h1>
-                <p>Clínica Integral Vida Sana</p>
-                <p>Factura generada desde el módulo de Corte de Caja</p>
+                <h1>@(string.IsNullOrWhiteSpace(emisor.NombreComercial) ? "CIVS" : emisor.NombreComercial)</h1>
+                <p>@(string.IsNullOrWhiteSpace(emisor.Nombre) ? "Clínica Integral Vida Sana" : emisor.Nombre)</p>
+                <p>NIT: @(string.IsNullOrWhiteSpace(emisor.Nit) ? "—" : emisor.Nit)</p>
+                <p>@emisor.Direccion, @emisor.Municipio, @emisor.Departamento</p>
+                <p>Establecimiento: @emisor.CodigoEstablecimiento</p>
             </div>
 
             <div class="factura-info">
@@ -272,6 +323,87 @@
             </div>
         </div>
 
+        @if (dte != null && dte.DteEsSimulado)
+        {
+            <div class="aviso aviso-rojo">
+                DOCUMENTO DE PRUEBA — SIN VALIDEZ FISCAL.
+                Fue autorizado por un certificador simulado y no está registrado ante la SAT.
+            </div>
+        }
+        else if (felHabilitado && !autorizado && !anulado)
+        {
+            <div class="aviso aviso-amarillo">
+                PENDIENTE DE AUTORIZACIÓN ANTE LA SAT.
+                Este documento todavía no es una factura electrónica válida.
+                @if (dte?.DteError != null)
+                {
+                    <br />
+                    <span style="font-weight:normal;">Motivo: @dte.DteError</span>
+                }
+            </div>
+        }
+        else if (!felHabilitado)
+        {
+            <div class="aviso aviso-amarillo">
+                COMPROBANTE INTERNO — la facturación electrónica está desactivada en este sistema.
+            </div>
+        }
+
+        @if (anulado)
+        {
+            <div class="aviso aviso-rojo">
+                DOCUMENTO ANULADO ANTE LA SAT
+                el @dte!.DteFechaAnulacion?.ToString("dd/MM/yyyy HH:mm").
+                @if (!string.IsNullOrWhiteSpace(dte.DteMotivoAnulacion))
+                {
+                    <br />
+                    <span style="font-weight:normal;">Motivo: @dte.DteMotivoAnulacion</span>
+                }
+            </div>
+        }
+
+        @if (autorizado || anulado)
+        {
+            <div class="section">
+                <div class="section-title">Documento Tributario Electrónico (FEL)</div>
+
+                <div class="fel-box">
+                    <div class="label">Número de autorización</div>
+                    <div class="fel-uuid">@dte!.DteUuid</div>
+
+                    <div class="info-grid" style="margin-top:12px;">
+                        <div>
+                            <div class="label">Serie</div>
+                            <div class="value">@(dte.DteSerie ?? "—")</div>
+                        </div>
+
+                        <div>
+                            <div class="label">Número del DTE</div>
+                            <div class="value">@(dte.DteNumero ?? "—")</div>
+                        </div>
+
+                        <div>
+                            <div class="label">Fecha de certificación</div>
+                            <div class="value">
+                                @(dte.DteFechaCertificacion?.ToString("dd/MM/yyyy HH:mm") ?? "—")
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="label">Certificador</div>
+                            <div class="value">
+                                @(dte.DteNombreCertificador ?? "—")
+                                @if (!string.IsNullOrWhiteSpace(dte.DteNitCertificador))
+                                {
+                                    <span>(NIT @dte.DteNitCertificador)</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
         <div class="section">
             <div class="section-title">Datos del paciente</div>
 
@@ -280,6 +412,13 @@
                     <div class="label">Paciente</div>
                     <div class="value">
                         @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido
+                    </div>
+                </div>
+
+                <div class="info-box">
+                    <div class="label">NIT</div>
+                    <div class="value">
+                        @(string.IsNullOrWhiteSpace(Model.Paciente.PacienteNIT) ? "CF" : Model.Paciente.PacienteNIT)
                     </div>
                 </div>
 
@@ -362,16 +501,34 @@
             </table>
         </div>
 
+        @{
+            // Los precios de la clinica son con IVA incluido, asi que el impuesto
+            // se extrae del total y no se suma: base + IVA = total.
+            var ivaFactura = Model.FacturaImpuesto > 0
+                ? Model.FacturaImpuesto
+                : TotalesFel.MontoImpuesto(Model.FacturaTotal);
+
+            var baseFactura = Model.FacturaTotal - ivaFactura;
+        }
+
         <div class="total-box">
             <div class="total-row">
-                <span>Subtotal</span>
-                <strong>Q @Model.FacturaSubtotal.ToString("0.00")</strong>
+                <span>Base imponible</span>
+                <strong>Q @baseFactura.ToString("0.00")</strong>
             </div>
 
             <div class="total-row">
-                <span>Descuento</span>
-                <strong>Q @Model.FacturaDescuento.ToString("0.00")</strong>
+                <span>IVA (12%)</span>
+                <strong>Q @ivaFactura.ToString("0.00")</strong>
             </div>
+
+            @if (Model.FacturaDescuento > 0)
+            {
+                <div class="total-row">
+                    <span>Descuento</span>
+                    <strong>Q @Model.FacturaDescuento.ToString("0.00")</strong>
+                </div>
+            }
 
             <div class="total-row total-final">
                 <span>Total</span>
@@ -401,6 +558,14 @@
         }
 
         <div class="footer">
+            @if (autorizado)
+            {
+                <strong>Factura Electrónica en Línea (FEL)</strong>
+                <br />
+                <span>Sujeto a pagos trimestrales del ISR.</span>
+                <br />
+            }
+
             Documento generado por CIVS — Corte de Caja.
             <br />
             Esta factura puede guardarse como PDF desde la opción de impresión del navegador.

@@ -81,8 +81,46 @@
             <form asp-action="RegistrarPago" asp-controller="Consulta" method="post">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="FacturaId" value="@Model.FacturaId" />
+
+                @{
+                    var metodosPago = ViewBag.MetodosPago as List<CIVS.Models.MetodoPago>
+                                      ?? new List<CIVS.Models.MetodoPago>();
+                }
+
+                @if (metodosPago.Any())
+                {
+                    <div class="mb-3">
+                        <label for="MetodoPagoId" class="form-label fw-semibold small">
+                            Método de pago
+                        </label>
+                        <select name="MetodoPagoId" id="MetodoPagoId" class="form-select" required>
+                            @foreach (var m in metodosPago)
+                            {
+                                <option value="@m.MetodoPagoId">@m.MetodoPagoNombre</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="PagoReferencia" class="form-label fw-semibold small">
+                            Referencia <span class="text-muted fw-normal">(opcional)</span>
+                        </label>
+                        <input type="text" name="PagoReferencia" id="PagoReferencia"
+                               class="form-control" maxlength="100"
+                               placeholder="No. de boleta, autorización, etc." />
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-warning small">
+                        No hay métodos de pago activos configurados. Registrá al menos uno
+                        antes de cobrar.
+                    </div>
+                }
+
                 <div class="d-grid">
                     <button type="submit" class="btn btn-success btn-lg"
+                            @(metodosPago.Any() ? "" : "disabled")
                             onclick="return confirm('¿Confirmar que el paciente ya pagó?')">
                         ✅ Ya pagó — Confirmar pago
                     </button>
