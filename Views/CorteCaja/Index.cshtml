@@ -13,8 +13,8 @@
     int totalPagadas = Convert.ToInt32(ViewBag.TotalPagadas ?? 0);
     int totalEmitidas = Convert.ToInt32(ViewBag.TotalEmitidas ?? 0);
 
-    string fecha = ViewBag.Fecha ?? DateTime.Now.ToString("yyyy-MM-dd");
-    string fechaDisplay = ViewBag.FechaDisplay ?? DateTime.Now.ToString("dd/MM/yyyy");
+    string fecha = ViewBag.Fecha ?? Reloj.Hoy.ToString("yyyy-MM-dd");
+    string fechaDisplay = ViewBag.FechaDisplay ?? Reloj.Hoy.ToString("dd/MM/yyyy");
 
     var metodos = ViewBag.PorMetodoPago as IEnumerable<dynamic>;
 
@@ -28,294 +28,200 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:430px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:430px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<style>
-    .corte-card {
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 1rem;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
-    }
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+            </span>
+            Corte de caja
+        </h1>
+        <p class="civs-page-sub">
+            @fechaDisplay · pagos recibidos, facturas pendientes y ventas por semana, mes y año.
+        </p>
+    </div>
 
-    .corte-metric {
-        border: 1px solid #e5e7eb;
-        border-radius: 1rem;
-        padding: 1rem;
-        background: linear-gradient(180deg, #ffffff, #f8fdfb);
-        height: 100%;
-    }
+    <div class="civs-acciones">
+        <a asp-action="FacturasPendientes" class="btn btn-outline-secondary">
+            Pendientes de cobro
+            @if (totalEmitidas > 0)
+            {
+                <span class="civs-tab-badge">@totalEmitidas</span>
+            }
+        </a>
 
-        .corte-metric .label {
-            color: #64748b;
-            font-size: .78rem;
-            margin-bottom: .25rem;
-        }
+        <a asp-action="Facturas" class="btn btn-outline-secondary">Facturas</a>
 
-        .corte-metric .value {
-            font-weight: 700;
-            font-size: 1.45rem;
-            margin-bottom: 0;
-            color: #1a5c38;
-        }
+        <a asp-action="CrearFactura" class="btn btn-primary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            Nueva factura
+        </a>
+    </div>
+</div>
 
-    .chart-box {
-        border: 1px solid #e5e7eb;
-        border-radius: 1rem;
-        padding: 1rem;
-        height: 100%;
-        background: #fff;
-    }
+<!-- Filtro de fecha -->
+<form method="get" class="civs-toolbar">
+    <label for="fechaCorte" class="form-label mb-0 me-1">Fecha del corte</label>
+    <input type="date" id="fechaCorte" name="fecha" value="@fecha" class="form-control" style="max-width:190px;" />
+    <button type="submit" class="btn btn-primary">Ver corte</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Hoy</a>
+</form>
 
-    .chart-wrap {
-        position: relative;
-        height: 220px;
-        width: 100%;
-    }
-
-    .badge-soft-green {
-        background: #e9f7ef;
-        color: #1e7e34;
-        border: 1px solid #cfeedd;
-    }
-
-    .badge-soft-warning {
-        background: #fff7ed;
-        color: #b45309;
-        border: 1px solid #fed7aa;
-    }
-
-    .table thead th {
-        font-size: .78rem;
-        color: #475569;
-        font-weight: 700;
-        border-bottom: 1px solid #d1d5db;
-    }
-
-    .table tbody td {
-        font-size: .86rem;
-        vertical-align: middle;
-    }
-</style>
-
-<div class="corte-card p-4 mt-3">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill badge-soft-green">
-                    Corte de Caja
+<!-- Tarjetas resumen -->
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Cobrado del día</div>
+                <span class="civs-stat-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
                 </span>
-                <span class="text-muted small">Reporte financiero</span>
             </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Corte de caja — @fechaDisplay
-            </h2>
-
-            <p class="text-muted mb-0">
-                Resumen de pagos recibidos, facturas pendientes y ventas generadas por semana, mes y año.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2 flex-wrap">
-            <a asp-action="Facturas" class="btn btn-outline-success">
-                Facturas
-            </a>
-
-            <a asp-action="FacturasPendientes" class="btn btn-warning">
-                Facturas pendientes de cobrar
-                @if (totalEmitidas > 0)
-                {
-                    <span class="badge bg-light text-dark ms-1">@totalEmitidas</span>
-                }
-            </a>
-
-            <a asp-action="CrearFactura" class="btn btn-primary">
-                + Nueva factura
-            </a>
+            <div class="civs-stat-valor">Q @totalDia.ToString("0.00")</div>
+            <div class="small text-muted mt-1">Por fecha de pago</div>
         </div>
     </div>
 
-    <hr class="my-3" />
-
-    <!-- Filtro de fecha -->
-    <form method="get" class="row g-2 align-items-end mb-4">
-        <div class="col-12 col-md-3">
-            <label class="form-label small fw-semibold">Fecha del corte</label>
-            <input type="date" name="fecha" value="@fecha" class="form-control" />
-        </div>
-
-        <div class="col-12 col-md-auto">
-            <button type="submit" class="btn btn-outline-primary w-100">
-                Ver corte
-            </button>
-        </div>
-
-        <div class="col-12 col-md-auto">
-            <a asp-action="Index" class="btn btn-outline-secondary w-100">
-                Hoy
-            </a>
-        </div>
-    </form>
-
-    <!-- Tarjetas resumen -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="corte-metric">
-                <p class="label">Total cobrado del día</p>
-                <p class="value">Q @totalDia.ToString("0.00")</p>
-                <span class="text-muted small">Calculado por fecha de pago</span>
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Facturas pagadas</div>
+                <span class="civs-stat-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><path d="M22 4L12 14.01l-3-3" /></svg>
+                </span>
             </div>
+            <div class="civs-stat-valor">@totalPagadas</div>
+            <div class="small text-muted mt-1">Cobros confirmados</div>
         </div>
+    </div>
 
-        <div class="col-md-3">
-            <div class="corte-metric">
-                <p class="label">Facturas pagadas</p>
-                <p class="value text-success">@totalPagadas</p>
-                <span class="text-muted small">Cobros confirmados</span>
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Pendientes de cobro</div>
+                <span class="civs-stat-icono" style="background:var(--alerta-bg);color:var(--alerta);">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+                </span>
             </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="corte-metric">
-                <p class="label">Pendientes de cobro</p>
-                <p class="value text-warning">@totalEmitidas</p>
-                <span class="text-muted small">Q @totalPendiente.ToString("0.00") pendientes</span>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="corte-metric">
-                <p class="label">Facturas del reporte</p>
-                <p class="value">@totalFacturas</p>
-                <span class="text-muted small">Mostradas en la tabla</span>
+            <div class="civs-stat-valor">@totalEmitidas</div>
+            <div class="small text-muted mt-1">
+                Q @totalPendiente.ToString("0.00") por cobrar
             </div>
         </div>
     </div>
+
+    <div class="col-6 col-lg-3">
+        <div class="civs-stat">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="civs-stat-label">Facturas del reporte</div>
+                <span class="civs-stat-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+                </span>
+            </div>
+            <div class="civs-stat-valor">@totalFacturas</div>
+            <div class="small text-muted mt-1">Mostradas abajo</div>
+        </div>
+    </div>
+</div>
 
     <!-- Gráficas principales -->
     <div class="row g-3 mb-4">
         <div class="col-lg-4">
-            <div class="chart-box">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Ventas de la semana</h3>
-                        <span class="text-muted small">Últimos 7 días</span>
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="civs-grafica-cab">
+                        <div>
+                            <div class="civs-grafica-titulo">Ventas de la semana</div>
+                            <span class="text-muted small">Últimos 7 días</span>
+                        </div>
+                        <span class="civs-grafica-total">Q @totalSemana.ToString("0.00")</span>
                     </div>
-                    <span class="badge rounded-pill badge-soft-green">
-                        Q @totalSemana.ToString("0.00")
-                    </span>
-                </div>
-                <div class="chart-wrap">
-                    <canvas id="graficaSemana"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaSemana"></canvas></div>
                 </div>
             </div>
         </div>
 
         <div class="col-lg-4">
-            <div class="chart-box">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Ventas del mes</h3>
-                        <span class="text-muted small">Mes actual</span>
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="civs-grafica-cab">
+                        <div>
+                            <div class="civs-grafica-titulo">Ventas del mes</div>
+                            <span class="text-muted small">Mes actual</span>
+                        </div>
+                        <span class="civs-grafica-total">Q @totalMes.ToString("0.00")</span>
                     </div>
-                    <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
-                        Q @totalMes.ToString("0.00")
-                    </span>
-                </div>
-                <div class="chart-wrap">
-                    <canvas id="graficaMes"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaMes"></canvas></div>
                 </div>
             </div>
         </div>
 
         <div class="col-lg-4">
-            <div class="chart-box">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div>
-                        <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">Ventas del año</h3>
-                        <span class="text-muted small">Año actual</span>
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="civs-grafica-cab">
+                        <div>
+                            <div class="civs-grafica-titulo">Ventas del año</div>
+                            <span class="text-muted small">Año actual</span>
+                        </div>
+                        <span class="civs-grafica-total">Q @totalAnio.ToString("0.00")</span>
                     </div>
-                    <span class="badge rounded-pill badge-soft-warning">
-                        Q @totalAnio.ToString("0.00")
-                    </span>
-                </div>
-                <div class="chart-wrap">
-                    <canvas id="graficaAnio"></canvas>
+                    <div class="civs-grafica"><canvas id="graficaAnio"></canvas></div>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Totales por método de pago -->
-    @if (metodos != null && metodos.Any())
-    {
-        <div class="mb-4">
-            <h3 class="h6 fw-semibold mb-2" style="color:#1a5c38;">
-                Ingresos por método de pago
-            </h3>
-
-            <div class="d-flex flex-wrap gap-2">
-                @foreach (var m in metodos)
-                {
-                    <div class="border rounded-3 px-3 py-2 d-flex gap-3 align-items-center bg-light">
-                        <span class="text-muted small">@m.Metodo</span>
-                        <span class="fw-bold" style="color:#1e7e34;">
-                            Q @Convert.ToDecimal(m.Total).ToString("0.00")
-                        </span>
-                    </div>
-                }
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="alert alert-light border mb-4">
-            No hay pagos registrados por método de pago para este corte.
-        </div>
-    }
-
-    <hr class="my-3" />
-
-    <!-- Tabla de facturas pagadas -->
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <h3 class="h6 fw-semibold mb-1" style="color:#1a5c38;">
-                Facturas cobradas del día
-            </h3>
-            <p class="text-muted small mb-0">
-                Este listado se basa en pagos registrados en la fecha seleccionada.
-            </p>
+@if (metodos != null && metodos.Any())
+{
+    <div class="card mb-3">
+        <div class="card-header">Ingresos por método de pago</div>
+        <div class="card-body d-flex flex-wrap gap-2">
+            @foreach (var m in metodos)
+            {
+                <div class="civs-stat d-flex gap-3 align-items-center" style="padding:.6rem 1rem;">
+                    <span class="text-muted small">@m.Metodo</span>
+                    <span class="fw-bold tabular" style="color:var(--civs-700);">
+                        Q @Convert.ToDecimal(m.Total).ToString("0.00")
+                    </span>
+                </div>
+            }
         </div>
     </div>
+}
+
+<div class="card">
+    <div class="card-header">Facturas cobradas del día</div>
 
     @if (Model == null || !Model.Any())
     {
-        <div class="alert alert-light border mb-0">
-            No hay facturas pagadas para el día <strong>@fechaDisplay</strong>.
+        <div class="civs-vacio">
+            <span class="civs-vacio-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+            </span>
+            <div class="civs-vacio-titulo">Sin cobros el @fechaDisplay</div>
+            <p class="civs-vacio-texto">
+                @if (totalEmitidas > 0)
+                {
+                    <span>Hay @totalEmitidas factura(s) pendiente(s) de cobrar.</span>
+                }
+                else
+                {
+                    <span>Cuando se registre un pago en esta fecha, aparecerá acá.</span>
+                }
+            </p>
             @if (totalEmitidas > 0)
             {
-                <span>
-                    Hay <strong>@totalEmitidas</strong> factura(s) pendiente(s) de cobrar.
-                </span>
+                <a asp-action="FacturasPendientes" class="btn btn-primary btn-sm mt-3">Ver pendientes</a>
             }
         </div>
     }
@@ -362,7 +268,7 @@
                             <td>
                                 @if (pagoActivo?.MetodoPago != null)
                                 {
-                                    <span class="badge rounded-pill badge-soft-green">
+                                    <span class="civs-chip civs-chip-neutro">
                                         @pagoActivo.MetodoPago.MetodoPagoNombre
                                     </span>
                                 }
@@ -380,21 +286,21 @@
                                 @switch (f.FacturaEstado)
                                 {
                                     case CIVS.Models.EstadoFactura.Emitida:
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pendiente</span>
+                                        <span class="civs-chip civs-chip-alerta">Pendiente</span>
                                         break;
                                     case CIVS.Models.EstadoFactura.Pagada:
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Pagada</span>
+                                        <span class="civs-chip civs-chip-exito">Pagada</span>
                                         break;
                                     case CIVS.Models.EstadoFactura.Anulada:
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Anulada</span>
+                                        <span class="civs-chip civs-chip-neutro">Anulada</span>
                                         break;
                                 }
                             </td>
 
                             <td class="text-end">
                                 <a asp-action="DetalleFactura" asp-route-id="@f.FacturaId"
-                                   class="btn btn-sm btn-outline-primary">
-                                    Ver detalle
+                                   class="btn btn-sm btn-outline-secondary">
+                                    Detalle
                                 </a>
                             </td>
                         </tr>
@@ -403,9 +309,9 @@
             </table>
         </div>
 
-        <p class="text-muted small mb-0 mt-2">
-            @Model.Count factura(s) cobradas para el @fechaDisplay.
-        </p>
+        <div class="card-footer text-muted small">
+            @Model.Count factura(s) cobradas el @fechaDisplay.
+        </div>
     }
 </div>
 
@@ -422,43 +328,100 @@
         const labelsAnio = @Html.Raw(labelsAnio);
         const dataAnio = @Html.Raw(dataAnio);
 
+        // ── Paleta y ajustes comunes de las gráficas ─────────────────────
+        // Antes no se definía ningún color: Chart.js las pintaba con su gris
+        // por defecto y los tres paneles se veían apagados.
+        const VERDE = '#2d8653';
+        const VERDE_OSCURO = '#1a5c38';
+        const GRIS_LINEA = '#eaf0f7';
+        const GRIS_TEXTO = '#6b7d96';
+
+        Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+        Chart.defaults.font.size = 11;
+        Chart.defaults.color = GRIS_TEXTO;
+
+        /// Degradado vertical para las barras y el área bajo la línea.
+        function degradado(ctx, alto, opacidad) {
+            const g = ctx.createLinearGradient(0, 0, 0, alto || 220);
+            g.addColorStop(0, `rgba(45, 134, 83, ${opacidad})`);
+            g.addColorStop(1, `rgba(45, 134, 83, ${opacidad * 0.12})`);
+            return g;
+        }
+
+        function formatearQ(valor) {
+            return 'Q ' + Number(valor || 0).toLocaleString('es-GT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
         function crearGrafica(id, labels, data, etiqueta, tipo = 'bar') {
             const canvas = document.getElementById(id);
             if (!canvas) return;
 
+            const ctx = canvas.getContext('2d');
+            const esLinea = tipo === 'line';
+
+            const dataset = {
+                label: etiqueta,
+                data: data,
+                borderColor: esLinea ? VERDE : 'transparent',
+                backgroundColor: esLinea
+                    ? degradado(ctx, canvas.height, 0.22)
+                    : degradado(ctx, canvas.height, 0.95),
+                borderWidth: esLinea ? 2.5 : 0,
+                borderRadius: esLinea ? 0 : 6,
+                maxBarThickness: 34,
+                tension: 0.38,
+                fill: esLinea,
+                pointRadius: esLinea ? 0 : undefined,
+                pointHoverRadius: esLinea ? 5 : undefined,
+                pointBackgroundColor: VERDE_OSCURO,
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointHoverBackgroundColor: VERDE_OSCURO
+            };
+
             new Chart(canvas, {
                 type: tipo,
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: etiqueta,
-                        data: data,
-                        borderWidth: 2,
-                        borderRadius: 8,
-                        tension: .35,
-                        fill: false
-                    }]
-                },
+                data: { labels: labels, datasets: [dataset] },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    animation: { duration: 550, easing: 'easeOutQuart' },
+                    layout: { padding: { top: 6 } },
                     plugins: {
-                        legend: {
-                            display: false
-                        },
+                        legend: { display: false },
                         tooltip: {
+                            backgroundColor: '#16202e',
+                            padding: 10,
+                            cornerRadius: 8,
+                            displayColors: false,
+                            titleFont: { weight: '600' },
                             callbacks: {
                                 label: function (context) {
-                                    return 'Q ' + Number(context.raw || 0).toFixed(2);
+                                    return formatearQ(context.raw);
                                 }
                             }
                         }
                     },
                     scales: {
+                        x: {
+                            grid: { display: false },
+                            border: { display: false },
+                            ticks: { maxRotation: 0, autoSkipPadding: 12 }
+                        },
                         y: {
                             beginAtZero: true,
+                            border: { display: false },
+                            grid: { color: GRIS_LINEA, drawTicks: false },
                             ticks: {
+                                padding: 8,
+                                maxTicksLimit: 5,
                                 callback: function (value) {
+                                    // Miles abreviados: Q 1.5k en vez de Q 1500
+                                    if (value >= 1000) return 'Q ' + (value / 1000) + 'k';
                                     return 'Q ' + value;
                                 }
                             }
@@ -472,11 +435,5 @@
         crearGrafica('graficaMes', labelsMes, dataMes, 'Ventas mes', 'line');
         crearGrafica('graficaAnio', labelsAnio, dataAnio, 'Ventas año', 'bar');
 
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3500);
     </script>
 }

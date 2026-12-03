@@ -1,77 +1,78 @@
 ﻿@model List<CIVS.Models.Factura>
+@using CIVS.Models
 
 @{
     ViewData["Title"] = "Facturas";
 
     string numero = ViewBag.Numero as string ?? "";
     int totalFacturas = Convert.ToInt32(ViewBag.TotalFacturas ?? 0);
+
+    var hayBusqueda = !string.IsNullOrWhiteSpace(numero);
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Corte de Caja
-                </span>
-                <span class="text-muted small">Facturas</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34;">
-                Consulta de facturas
-            </h2>
-
-            <p class="text-muted mb-0">
-                Busca facturas por número, visualízalas y guárdalas como PDF para impresión.
-            </p>
-        </div>
-
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            Volver al reporte financiero
-        </a>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+            </span>
+            Facturas
+        </h1>
+        <p class="civs-page-sub">
+            Historial de facturación de la clínica. Buscá por número, revisá el detalle o guardá el PDF.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <a asp-action="CrearFactura" class="btn btn-primary btn-icono">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        Nueva factura
+    </a>
+</div>
 
-    <form asp-action="Facturas" method="get" class="row g-2 align-items-end mb-4">
-        <div class="col-md-4">
-            <label class="form-label small fw-semibold">Buscar por número de factura</label>
-            <input type="text"
-                   name="numero"
-                   value="@numero"
-                   class="form-control"
-                   placeholder="Ej. FAC-000005" />
-        </div>
-
-        <div class="col-md-auto">
-            <button type="submit" class="btn btn-primary w-100">
-                Buscar
-            </button>
-        </div>
-
-        <div class="col-md-auto">
-            <a asp-action="Facturas" class="btn btn-outline-secondary w-100">
-                Ver todas
-            </a>
-        </div>
-    </form>
-
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">
-            Facturas encontradas
-        </h3>
-
-        <span class="text-muted small">
-            @totalFacturas resultado(s)
-        </span>
+<!-- ══════════════ BUSCADOR ══════════════ -->
+<form asp-action="Facturas" method="get" class="civs-toolbar">
+    <div class="civs-buscador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+        <input type="search" name="numero" value="@numero" class="form-control"
+               placeholder="Buscar por número de factura..." autocomplete="off" />
     </div>
+
+    <button type="submit" class="btn btn-primary">Buscar</button>
+
+    @if (hayBusqueda)
+    {
+        <a asp-action="Facturas" class="btn btn-outline-secondary">Limpiar</a>
+    }
+
+    <a asp-action="Index" class="btn btn-outline-secondary ms-auto">Corte del día</a>
+</form>
+
+<!-- ══════════════ LISTADO ══════════════ -->
+<div class="card">
 
     @if (Model == null || !Model.Any())
     {
-        <div class="alert alert-light border text-center text-muted">
-            No se encontraron facturas con ese número.
+        <div class="civs-vacio">
+            <span class="civs-vacio-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+            </span>
+
+            @if (hayBusqueda)
+            {
+                <div class="civs-vacio-titulo">Sin resultados para «@numero»</div>
+                <p class="civs-vacio-texto">
+                    Probá con otro número de factura.
+                    <a asp-action="Facturas">Ver todas las facturas</a>
+                </p>
+            }
+            else
+            {
+                <div class="civs-vacio-titulo">Todavía no hay facturas</div>
+                <p class="civs-vacio-texto">
+                    Las facturas aparecen acá al cobrar una consulta o al crear una factura directa.
+                </p>
+                <a asp-action="CrearFactura" class="btn btn-primary btn-sm mt-3">Nueva factura</a>
+            }
         </div>
     }
     else
@@ -80,13 +81,14 @@
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
-                        <th>No. Factura</th>
+                        <th>Factura</th>
                         <th>Paciente</th>
-                        <th>Fecha</th>
-                        <th>Estado</th>
-                        <th>Método pago</th>
-                        <th class="text-end">Total</th>
-                        <th class="text-end">Acciones</th>
+                        <th class="d-none d-lg-table-cell">Fecha</th>
+                        <th style="width:110px;">Estado</th>
+                        <th style="width:130px;" class="d-none d-md-table-cell">SAT</th>
+                        <th class="d-none d-xl-table-cell">Método de pago</th>
+                        <th class="text-end" style="width:110px;">Total</th>
+                        <th class="text-end" style="width:170px;">Acciones</th>
                     </tr>
                 </thead>
 
@@ -96,8 +98,13 @@
                         var pagoActivo = f.Pagos?.FirstOrDefault(p => p.PagoEstado);
 
                         <tr>
-                            <td class="fw-semibold">
-                                @(f.FacturaNumero ?? $"#{f.FacturaId}")
+                            <td>
+                                <div class="fw-semibold tabular">
+                                    @(f.FacturaNumero ?? $"#{f.FacturaId}")
+                                </div>
+                                <div class="small text-muted d-lg-none tabular">
+                                    @f.FacturaFecha.ToString("dd/MM/yyyy HH:mm")
+                                </div>
                             </td>
 
                             <td>
@@ -111,71 +118,105 @@
                                 }
                             </td>
 
-                            <td class="text-muted small">
+                            <td class="d-none d-lg-table-cell text-muted small tabular">
                                 @f.FacturaFecha.ToString("dd/MM/yyyy HH:mm")
                             </td>
 
                             <td>
                                 @switch (f.FacturaEstado)
                                 {
-                                    case CIVS.Models.EstadoFactura.Emitida:
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
-                                            Pendiente
-                                        </span>
+                                    case EstadoFactura.Emitida:
+                                        <span class="civs-chip civs-chip-alerta">Pendiente</span>
                                         break;
 
-                                    case CIVS.Models.EstadoFactura.Pagada:
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                            Pagada
-                                        </span>
+                                    case EstadoFactura.Pagada:
+                                        <span class="civs-chip civs-chip-exito">Pagada</span>
                                         break;
 
-                                    case CIVS.Models.EstadoFactura.Anulada:
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
-                                            Anulada
-                                        </span>
+                                    case EstadoFactura.Anulada:
+                                        <span class="civs-chip civs-chip-neutro">Anulada</span>
                                         break;
                                 }
                             </td>
 
-                            <td>
+                            <!-- Estado del DTE: una factura cobrada sin autorizar es un
+                                 pendiente fiscal, y tiene que verse desde el listado. -->
+                            <td class="d-none d-md-table-cell">
+                                @if (f.Dte == null)
+                                {
+                                    <span class="text-muted small">—</span>
+                                }
+                                else
+                                {
+                                    @switch (f.Dte.DteEstado)
+                                    {
+                                        case EstadoDte.Certificado when f.Dte.DteEsSimulado:
+                                            <span class="civs-chip civs-chip-info" title="Documento de prueba, sin validez fiscal">
+                                                Simulado
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Certificado:
+                                            <span class="civs-chip civs-chip-exito" title="@f.Dte.DteUuid">
+                                                Autorizado
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Pendiente:
+                                            <span class="civs-chip civs-chip-alerta" title="@f.Dte.DteError">
+                                                Sin autorizar
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Rechazado:
+                                            <span class="civs-chip civs-chip-error" title="@f.Dte.DteError">
+                                                Rechazado
+                                            </span>
+                                            break;
+
+                                        case EstadoDte.Anulado:
+                                            <span class="civs-chip civs-chip-neutro">Anulado</span>
+                                            break;
+                                    }
+                                }
+                            </td>
+
+                            <td class="d-none d-xl-table-cell">
                                 @if (pagoActivo?.MetodoPago != null)
                                 {
-                                    <span class="badge rounded-pill"
-                                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
+                                    <span class="civs-chip civs-chip-neutro">
                                         @pagoActivo.MetodoPago.MetodoPagoNombre
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="text-muted small">Sin pago registrado</span>
+                                    <span class="text-muted small">Sin pago</span>
                                 }
                             </td>
 
-                            <td class="fw-bold text-end">
+                            <td class="text-end fw-bold tabular">
                                 Q @f.FacturaTotal.ToString("0.00")
                             </td>
 
-                            <td class="text-end">
-                                <div class="d-flex gap-2 justify-content-end">
-                                    <a asp-action="DetalleFactura"
-                                       asp-route-id="@f.FacturaId"
-                                       class="btn btn-sm btn-outline-primary">
-                                        Ver detalle
-                                    </a>
+                            <td>
+                                <div class="civs-acciones">
+                                    <a asp-action="DetalleFactura" asp-route-id="@f.FacturaId"
+                                       class="btn btn-sm btn-outline-secondary">Detalle</a>
 
-                                    <a asp-action="FacturaImprimir"
-                                       asp-route-id="@f.FacturaId"
+                                    <a asp-action="FacturaImprimir" asp-route-id="@f.FacturaId"
                                        target="_blank"
-                                       class="btn btn-sm btn-success">
-                                        Guardar PDF / Imprimir
-                                    </a>
+                                       class="btn btn-sm btn-outline-primary">PDF</a>
                                 </div>
                             </td>
                         </tr>
                     }
                 </tbody>
             </table>
+        </div>
+
+        <div class="card-footer text-muted small">
+            @totalFacturas factura@(totalFacturas == 1 ? "" : "s")
+            @(hayBusqueda ? $"para «{numero}»" : "más reciente" + (totalFacturas == 1 ? "" : "s"))
         </div>
     }
 </div>

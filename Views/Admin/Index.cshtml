@@ -2,70 +2,87 @@
     ViewData["Title"] = "Administración";
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+            </span>
+            Panel de administración
+        </h1>
+        <p class="civs-page-sub">
+            Gestión de usuarios, roles y bitácora del sistema CIVS.
+        </p>
+    </div>
 
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Administración
-                </span>
-                <span class="text-muted small">Panel principal</span>
-            </div>
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Panel de administración
-            </h2>
-            <p class="text-muted mb-0">
-                Gestión de usuarios, roles y bitácora del sistema CIVS.
-            </p>
+    <div class="civs-acciones">
+        <a asp-action="Auditoria" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="15" x2="15" y2="15" /></svg>
+            Bitácora
+        </a>
+        <a asp-action="CrearUsuario" class="btn btn-primary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+            Crear usuario
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <div class="civs-stat">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75" /></svg>
+            </span>
+            <span class="civs-stat-label">Usuarios</span>
+            <span class="civs-stat-valor">@ViewBag.TotalUsuarios</span>
         </div>
     </div>
 
-    <hr class="my-3" />
-
-    <!-- Tarjetas resumen -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="border rounded-3 p-3 text-center">
-                <p class="text-muted small mb-1">Total usuarios</p>
-                <p class="fw-bold fs-4 mb-0" style="color:#1e7e34;">@ViewBag.TotalUsuarios</p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="border rounded-3 p-3 text-center">
-                <p class="text-muted small mb-1">Usuarios activos</p>
-                <p class="fw-bold fs-4 mb-0 text-success">@ViewBag.TotalActivos</p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="border rounded-3 p-3 text-center">
-                <p class="text-muted small mb-1">Roles registrados</p>
-                <p class="fw-bold fs-4 mb-0">@ViewBag.TotalRoles</p>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="border rounded-3 p-3 text-center">
-                <p class="text-muted small mb-1">Registros de auditoría</p>
-                <p class="fw-bold fs-4 mb-0">@ViewBag.TotalAuditorias</p>
-            </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="civs-stat">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+            </span>
+            <span class="civs-stat-label">Activos</span>
+            <span class="civs-stat-valor">@ViewBag.TotalActivos</span>
         </div>
     </div>
 
-    <hr class="my-3" />
+    <div class="col-sm-6 col-xl-3">
+        <div class="civs-stat">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+            </span>
+            <span class="civs-stat-label">Roles</span>
+            <span class="civs-stat-valor">@ViewBag.TotalRoles</span>
+        </div>
+    </div>
 
-    <!-- Accesos rápidos -->
-    <h3 class="h6 fw-semibold mb-3">Accesos rápidos</h3>
-    <div class="d-flex flex-wrap gap-2">
-        <a asp-action="Usuarios" class="btn btn-outline-primary">
-            Ver usuarios
-        </a>
-        <a asp-action="CrearUsuario" class="btn btn-primary">
-            + Nuevo usuario
-        </a>
-        <a asp-action="Auditoria" class="btn btn-outline-secondary">
-            Bitácora de auditoría
-        </a>
+    <div class="col-sm-6 col-xl-3">
+        <div class="civs-stat">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="9" y1="15" x2="15" y2="15" /></svg>
+            </span>
+            <span class="civs-stat-label">En bitácora</span>
+            <span class="civs-stat-valor">@ViewBag.TotalAuditorias</span>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span>Accesos rápidos</span>
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Usuarios" class="btn btn-outline-primary btn-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
+                Ver usuarios
+            </a>
+            <a asp-action="Auditoria" class="btn btn-outline-secondary btn-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                Bitácora de auditoría
+            </a>
+        </div>
     </div>
 </div>

@@ -1,153 +1,363 @@
 ﻿@model CIVS.Models.Factura
+@using CIVS.Models
+@using CIVS.Services.Fel
+@inject Microsoft.Extensions.Options.IOptions<OpcionesFel> OpcionesFel
 
 @{
     ViewData["Title"] = "Detalle de factura";
+
+    var dte = Model.Dte;
+    var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
+    var felHabilitado = OpcionesFel.Value.Habilitado;
+
+    var ivaFactura = Model.FacturaImpuesto > 0
+        ? Model.FacturaImpuesto
+        : TotalesFel.MontoImpuesto(Model.FacturaTotal);
+
+    var baseFactura = Model.FacturaTotal - ivaFactura;
+
+    var cuadra = TotalesFel.CuadraConSusLineas(Model);
+    var sumaLineas = TotalesFel.TotalDeLineas(Model);
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
+@if (!cuadra)
+{
+    <!-- Una factura cuyo total no es la suma de sus lineas no se puede declarar:
+         el papel cobraria un monto y el DTE declararia otro. -->
+    <div class="alert alert-danger no-toast">
         <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Corte de Caja
-                </span>
-                <span class="text-muted small">
-                    Factura @(Model.FacturaNumero ?? $"#{Model.FacturaId}")
-                </span>
-            </div>
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34;">
-                @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido
-            </h2>
-            <p class="text-muted mb-0">
-                Emitida el @Model.FacturaFecha.ToString("dd/MM/yyyy HH:mm")
-            </p>
+            <strong>Esta factura no cuadra con su detalle.</strong>
+            Las líneas suman <strong>Q @sumaLineas.ToString("0.00")</strong> pero el total
+            de la factura es <strong>Q @Model.FacturaTotal.ToString("0.00")</strong>.
+            No se puede emitir el DTE hasta corregirla, porque declararía a la SAT
+            un monto distinto del que se cobró.
         </div>
+    </div>
+}
 
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+            </span>
+            Factura @(Model.FacturaNumero ?? $"#{Model.FacturaId}")
+        </h1>
+        <p class="civs-page-sub">
+            @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido ·
+            emitida el @Model.FacturaFecha.ToString("dd/MM/yyyy HH:mm")
+        </p>
+    </div>
+
+    <div class="civs-acciones">
         @switch (Model.FacturaEstado)
         {
-            case CIVS.Models.EstadoFactura.Emitida:
-                <span class="badge bg-warning-subtle text-warning border border-warning-subtle fs-6 px-3 py-2">Emitida</span>
+            case EstadoFactura.Emitida:
+                <span class="civs-chip civs-chip-alerta">Pendiente de cobro</span>
                 break;
-            case CIVS.Models.EstadoFactura.Pagada:
-                <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-2">Pagada</span>
+            case EstadoFactura.Pagada:
+                <span class="civs-chip civs-chip-exito">Pagada</span>
                 break;
-            case CIVS.Models.EstadoFactura.Anulada:
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle fs-6 px-3 py-2">Anulada</span>
+            case EstadoFactura.Anulada:
+                <span class="civs-chip civs-chip-neutro">Anulada</span>
                 break;
         }
+
+        <a asp-action="FacturaImprimir" asp-route-id="@Model.FacturaId"
+           target="_blank" class="btn btn-primary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" /><path d="M6 14h12v8H6z" /></svg>
+            Guardar PDF
+        </a>
     </div>
+</div>
 
-    <hr class="my-3" />
+<div class="row g-3">
 
-    <!-- Info del paciente -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <p class="text-muted small mb-1">DPI</p>
-            <p class="fw-semibold mb-0">@Model.Paciente.PacienteDPI</p>
+    <!-- ══════════════ COLUMNA PRINCIPAL ══════════════ -->
+    <div class="col-lg-8">
+
+        <div class="card">
+            <div class="card-header">Servicios facturados</div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Descripción</th>
+                            <th class="text-center" style="width:80px;">Cant.</th>
+                            <th class="text-end d-none d-md-table-cell" style="width:120px;">P. unitario</th>
+                            <th class="text-end d-none d-lg-table-cell" style="width:110px;">Descuento</th>
+                            <th class="text-end" style="width:110px;">Total</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var d in Model.Detalles)
+                        {
+                            <tr>
+                                <td>@d.DetalleDescripcion</td>
+                                <td class="text-center tabular">@d.DetalleCantidad</td>
+                                <td class="text-end d-none d-md-table-cell tabular text-muted">
+                                    Q @d.DetallePrecioUnitario.ToString("0.00")
+                                </td>
+                                <td class="text-end d-none d-lg-table-cell tabular text-muted">
+                                    @(d.DetalleDescuento > 0 ? $"Q {d.DetalleDescuento:0.00}" : "—")
+                                </td>
+                                <td class="text-end fw-semibold tabular">
+                                    Q @d.DetalleTotalLinea.ToString("0.00")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                    <tfoot>
+                        <tr>
+                            <td colspan="4" class="text-end text-muted small">Base imponible</td>
+                            <td class="text-end tabular text-muted small">Q @baseFactura.ToString("0.00")</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="text-end text-muted small">IVA (12%)</td>
+                            <td class="text-end tabular text-muted small">Q @ivaFactura.ToString("0.00")</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="text-end fw-bold">Total</td>
+                            <td class="text-end fw-bold tabular" style="color:var(--civs-700);font-size:1.05rem;">
+                                Q @Model.FacturaTotal.ToString("0.00")
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
-        <div class="col-md-3">
-            <p class="text-muted small mb-1">Teléfono</p>
-            <p class="fw-semibold mb-0">@Model.Paciente.PacienteTelefono</p>
-        </div>
-        @if (Model.Cita != null)
+
+        <!-- ══════════════ PAGOS ══════════════ -->
+        @if (Model.Pagos != null && Model.Pagos.Any())
         {
-            <div class="col-md-3">
-                <p class="text-muted small mb-1">Médico</p>
-                <p class="fw-semibold mb-0">
-                    Dr. @Model.Cita.Medico.MedicoNombres @Model.Cita.Medico.MedicoApellidos
-                </p>
-            </div>
-            <div class="col-md-3">
-                <p class="text-muted small mb-1">Fecha de cita</p>
-                <p class="fw-semibold mb-0">@Model.Cita.CitaFechaInicio.ToString("dd/MM/yyyy")</p>
+            <div class="card mt-3">
+                <div class="card-header">Pagos registrados</div>
+
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <tbody>
+                            @foreach (var pago in Model.Pagos)
+                            {
+                                <tr class="@(pago.PagoEstado ? "" : "text-muted")">
+                                    <td>
+                                        <span class="civs-chip civs-chip-neutro">
+                                            @pago.MetodoPago.MetodoPagoNombre
+                                        </span>
+                                        @if (!pago.PagoEstado)
+                                        {
+                                            <span class="small ms-2">(anulado)</span>
+                                        }
+                                    </td>
+                                    <td class="small text-muted tabular">
+                                        @pago.PagoFecha.ToString("dd/MM/yyyy HH:mm")
+                                    </td>
+                                    <td class="small text-muted">
+                                        @(string.IsNullOrWhiteSpace(pago.PagoReferencia) ? "" : "Ref: " + pago.PagoReferencia)
+                                    </td>
+                                    <td class="text-end fw-semibold tabular">
+                                        Q @pago.PagoMonto.ToString("0.00")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
         }
     </div>
 
-    <!-- Tabla de detalle -->
-    <h3 class="h6 fw-semibold mb-3">Servicios facturados</h3>
-    <div class="table-responsive mb-4">
-        <table class="table align-middle">
-            <thead>
-                <tr>
-                    <th>Descripción</th>
-                    <th class="text-center">Cantidad</th>
-                    <th class="text-end">Precio unit.</th>
-                    <th class="text-end">Descuento</th>
-                    <th class="text-end">Total línea</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var d in Model.Detalles)
-                {
-                    <tr>
-                        <td>@d.DetalleDescripcion</td>
-                        <td class="text-center">@d.DetalleCantidad</td>
-                        <td class="text-end">Q @d.DetallePrecioUnitario.ToString("0.00")</td>
-                        <td class="text-end">
-                            @(d.DetalleDescuento > 0
-                                                    ? $"Q {d.DetalleDescuento:0.00}"
-                                                    : "—")
-                    </td>
-                    <td class="text-end fw-semibold">Q @d.DetalleTotalLinea.ToString("0.00")</td>
-                </tr>
-                                }
-            </tbody>
-            <tfoot>
-                <tr class="table-light">
-                    <td colspan="4" class="text-end fw-bold">Total</td>
-                    <td class="text-end fw-bold fs-5" style="color:#1e7e34;">
-                        Q @Model.FacturaTotal.ToString("0.00")
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
+    <!-- ══════════════ COLUMNA LATERAL ══════════════ -->
+    <div class="col-lg-4">
 
-    <!-- Pagos -->
-    @if (Model.Pagos != null && Model.Pagos.Any())
-    {
-        <h3 class="h6 fw-semibold mb-2">Pagos registrados</h3>
-        <div class="d-flex flex-wrap gap-2 mb-4">
-            @foreach (var pago in Model.Pagos)
-            {
-                <div class="border rounded-3 px-3 py-2">
-                    <span class="badge rounded-pill me-2"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        @pago.MetodoPago.MetodoPagoNombre
-                    </span>
-                    <span class="fw-semibold">Q @pago.PagoMonto.ToString("0.00")</span>
-                    @if (!string.IsNullOrWhiteSpace(pago.PagoReferencia))
+        <div class="card">
+            <div class="card-header">Datos del paciente</div>
+            <div class="card-body">
+                <p class="text-muted small mb-1">NIT</p>
+                <p class="fw-semibold mb-3 tabular">
+                    @(string.IsNullOrWhiteSpace(Model.Paciente.PacienteNIT) ? "CF — consumidor final" : Model.Paciente.PacienteNIT)
+                </p>
+
+                <p class="text-muted small mb-1">DPI</p>
+                <p class="fw-semibold mb-3 tabular">@Model.Paciente.PacienteDPI</p>
+
+                <p class="text-muted small mb-1">Teléfono</p>
+                <p class="fw-semibold mb-0">@Model.Paciente.PacienteTelefono</p>
+
+                @if (Model.Cita != null && Model.Cita.Medico != null)
+                {
+                    <hr class="my-3" />
+
+                    <p class="text-muted small mb-1">Médico</p>
+                    <p class="fw-semibold mb-3">
+                        Dr. @Model.Cita.Medico.MedicoNombres @Model.Cita.Medico.MedicoApellidos
+                    </p>
+
+                    <p class="text-muted small mb-1">Fecha de cita</p>
+                    <p class="fw-semibold mb-0 tabular">
+                        @Model.Cita.CitaFechaInicio.ToString("dd/MM/yyyy")
+                    </p>
+                }
+            </div>
+        </div>
+
+        <!-- ══════════════ ESTADO ANTE LA SAT ══════════════ -->
+        <div class="card mt-3">
+            <div class="card-header">Factura electrónica (FEL)</div>
+
+            <div class="card-body">
+
+                @if (!felHabilitado)
+                {
+                    <p class="text-muted small mb-0">
+                        La facturación electrónica está desactivada en este sistema.
+                        Esta factura es un comprobante interno.
+                    </p>
+                }
+                else if (dte == null)
+                {
+                    <p class="text-muted small mb-0">
+                        Sin Documento Tributario Electrónico.
+                        @if (Model.FacturaEstado == EstadoFactura.Emitida)
+                        {
+                            <span>El DTE se emite al cobrar, no al generar el cargo.</span>
+                        }
+                    </p>
+
+                    @if (Model.FacturaEstado == EstadoFactura.Pagada)
                     {
-                        <span class="text-muted small ms-2">Ref: @pago.PagoReferencia</span>
+                        <form asp-action="ReintentarDte" method="post" class="mt-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+                            <button type="submit" class="btn btn-sm btn-primary">Emitir DTE ahora</button>
+                        </form>
                     }
-                    <span class="text-muted small ms-2">
-                        @pago.PagoFecha.ToString("dd/MM/yyyy HH:mm")
-                    </span>
+                }
+                else
+                {
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <span class="text-muted small">Estado</span>
+
+                        @switch (dte.DteEstado)
+                        {
+                            case EstadoDte.Certificado when dte.DteEsSimulado:
+                                <span class="civs-chip civs-chip-info">Simulado</span>
+                                break;
+                            case EstadoDte.Certificado:
+                                <span class="civs-chip civs-chip-exito">Autorizado</span>
+                                break;
+                            case EstadoDte.Pendiente:
+                                <span class="civs-chip civs-chip-alerta">Sin autorizar</span>
+                                break;
+                            case EstadoDte.Rechazado:
+                                <span class="civs-chip civs-chip-error">Rechazado</span>
+                                break;
+                            case EstadoDte.Anulado:
+                                <span class="civs-chip civs-chip-neutro">Anulado</span>
+                                break;
+                        }
+                    </div>
+
+                    <p class="text-muted small mb-1">Número de autorización</p>
+                    <p class="fw-semibold mb-3 text-break tabular" style="font-size:.78rem;">
+                        @(dte.DteUuid ?? "—")
+                    </p>
+
+                    <div class="row g-2 mb-0">
+                        <div class="col-6">
+                            <p class="text-muted small mb-1">Serie</p>
+                            <p class="fw-semibold mb-0 small tabular">@(dte.DteSerie ?? "—")</p>
+                        </div>
+                        <div class="col-6">
+                            <p class="text-muted small mb-1">Número</p>
+                            <p class="fw-semibold mb-0 small tabular">@(dte.DteNumero ?? "—")</p>
+                        </div>
+                    </div>
+
+                    @if (dte.DteFechaCertificacion != null)
+                    {
+                        <p class="text-muted small mb-1 mt-3">Certificado el</p>
+                        <p class="fw-semibold mb-0 small tabular">
+                            @dte.DteFechaCertificacion?.ToString("dd/MM/yyyy HH:mm")
+                        </p>
+                    }
+
+                    @if (dte.DteEsSimulado)
+                    {
+                        <div class="alert alert-danger no-toast py-2 small mt-3 mb-0">
+                            <div>
+                                <strong>Sin validez fiscal.</strong>
+                                Lo emitió el certificador simulado, para pruebas y demostraciones.
+                            </div>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(dte.DteError))
+                    {
+                        <div class="alert alert-warning no-toast py-2 small mt-3 mb-0">
+                            <div><strong>Último error:</strong> @dte.DteError</div>
+                        </div>
+                    }
+
+                    @if (dte.DteEstado == EstadoDte.Anulado)
+                    {
+                        <div class="alert alert-light no-toast py-2 small mt-3 mb-0">
+                            <div>
+                                Anulado ante la SAT el @dte.DteFechaAnulacion?.ToString("dd/MM/yyyy HH:mm").
+                                @if (!string.IsNullOrWhiteSpace(dte.DteMotivoAnulacion))
+                                {
+                                    <span class="d-block mt-1">Motivo: @dte.DteMotivoAnulacion</span>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if (dte.DteEstado is EstadoDte.Pendiente or EstadoDte.Rechazado)
+                    {
+                        <form asp-action="ReintentarDte" method="post" class="mt-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                Reintentar autorización
+                            </button>
+                            <span class="text-muted small ms-2">@dte.DteIntentos intento@(dte.DteIntentos == 1 ? "" : "s")</span>
+                        </form>
+                    }
+                }
+            </div>
+
+            @if (autorizado)
+            {
+                <!-- Anular exige motivo: la SAT lo pide en el documento de anulación. -->
+                <div class="card-footer">
+                    <form asp-action="AnularFactura" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="facturaId" value="@Model.FacturaId" />
+
+                        <label for="motivo" class="form-label small">Anular ante la SAT</label>
+
+                        <input type="text" id="motivo" name="motivo" maxlength="255" required
+                               class="form-control form-control-sm mb-2"
+                               placeholder="Motivo de la anulación" />
+
+                        <button type="submit" class="btn btn-sm btn-outline-danger w-100"
+                                onclick="return confirm('¿Anular la factura @Model.FacturaNumero ante la SAT? Esta acción no se puede deshacer.');">
+                            Anular DTE
+                        </button>
+
+                        <div class="form-text">
+                            Queda registrada ante la SAT y saca la factura del corte de caja.
+                        </div>
+                    </form>
                 </div>
             }
         </div>
-    }
-
-    <hr class="my-3" />
-
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="Index" class="btn btn-outline-secondary">
-            Volver al corte
-        </a>
-
-        <a asp-action="Facturas" class="btn btn-outline-success">
-            Ver facturas
-        </a>
-
-        <a asp-action="FacturaImprimir"
-           asp-route-id="@Model.FacturaId"
-           target="_blank"
-           class="btn btn-success">
-            Guardar PDF / Imprimir
-        </a>
     </div>
+</div>
+
+<div class="civs-acciones mt-3">
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver al corte</a>
+    <a asp-action="Facturas" class="btn btn-outline-secondary">Ver facturas</a>
 </div>

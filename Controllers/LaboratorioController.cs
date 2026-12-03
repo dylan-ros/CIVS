@@ -1,21 +1,33 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using CIVS.Services.Interfaces;
 using System.Text.Json;
 
 namespace CIVS.Controllers
 {
-    [Authorize(Roles = "Administrador,Recepcionista,Medico,Laboratorista")]
+    [Authorize(Roles = RolesSistema.EquipoLaboratorio)]
     public class LaboratorioController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly IFolioService _folioService;
 
-        public LaboratorioController(AppDbContext context)
+        private readonly IFacturacionService _facturacion;
+
+        private readonly IRelojClinica _reloj;
+
+        public LaboratorioController(AppDbContext context, IFolioService folioService,
+            IFacturacionService facturacion,
+            IRelojClinica reloj)
         {
             _context = context;
+            _folioService = folioService;
+            _facturacion = facturacion;
+            _reloj = reloj;
         }
 
         // ── GET: /Laboratorio ────────────────────────────────────────────────
@@ -72,24 +84,12 @@ namespace CIVS.Controllers
         // ── POST: /Laboratorio/CrearOrden ────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearOrden(OrdenExamen orden)
+        public async Task<IActionResult> CrearOrden(CrearOrdenExamenViewModel orden)
         {
             try
             {
-                orden.Consulta = null!;
-                orden.Examen = null!;
-                orden.OrdenDetalles = new List<OrdenExamenDetalle>();
-
-                ModelState.Remove("Consulta");
-                ModelState.Remove("Examen");
-                ModelState.Remove("OrdenDetalles");
-
-                if (orden.ConsultaId == 0)
-                    ModelState.AddModelError("ConsultaId", "Debe seleccionar una consulta.");
-
-                if (orden.ExamenId == 0)
-                    ModelState.AddModelError("ExamenId", "Debe seleccionar un tipo de examen.");
-
+                // Antes se enlazaba la entidad OrdenExamen completa, con sus
+                // propiedades de navegación, y había que anularlas a mano.
                 if (orden.ConsultaId > 0)
                 {
                     var consultaExiste = await _context.Consultas
@@ -115,14 +115,21 @@ namespace CIVS.Controllers
                     return View(orden);
                 }
 
-                orden.OrdenEstado = EstadoOrdenExamen.Solicitado;
-                orden.OrdenFecha = DateTime.Now;
-                orden.ResultadoFecha = null;
+                var ordenNueva = new OrdenExamen
+                {
+                    ConsultaId = orden.ConsultaId,
+                    ExamenId = orden.ExamenId,
+                    ResultadoTexto = orden.ResultadoTexto?.Trim()
+                };
 
-                _context.OrdenExamenes.Add(orden);
+                ordenNueva.OrdenEstado = EstadoOrdenExamen.Solicitado;
+                ordenNueva.OrdenFecha = _reloj.Ahora;
+                ordenNueva.ResultadoFecha = null;
+
+                _context.OrdenExamenes.Add(ordenNueva);
                 await _context.SaveChangesAsync();
 
-                TempData["Success"] = $"Orden de examen #{orden.OrdenExamenId} creada exitosamente.";
+                TempData["Success"] = $"Orden de examen #{ordenNueva.OrdenExamenId} creada exitosamente.";
                 return RedirectToAction(nameof(Index));
             }
             catch (DbUpdateException ex)
@@ -173,7 +180,7 @@ namespace CIVS.Controllers
             orden.OrdenEstado = estado;
 
             if (estado == EstadoOrdenExamen.Entregado)
-                orden.ResultadoFecha = DateTime.Now;
+                orden.ResultadoFecha = _reloj.Ahora;
 
             await _context.SaveChangesAsync();
 
@@ -190,10 +197,12 @@ namespace CIVS.Controllers
         // ── POST: /Laboratorio/CrearExamen ───────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearExamen(Examen examen)
+        public async Task<IActionResult> CrearExamen(CrearExamenViewModel examen)
         {
+            var nombre = examen.ExamenNombre?.Trim() ?? string.Empty;
+
             bool nombreExiste = await _context.Examenes
-                .AnyAsync(e => e.ExamenNombre == examen.ExamenNombre);
+                .AnyAsync(e => e.ExamenNombre == nombre);
 
             if (nombreExiste)
             {
@@ -205,13 +214,18 @@ namespace CIVS.Controllers
             if (!ModelState.IsValid)
                 return View(examen);
 
-            examen.ExamenEstado = true;
-            examen.ExamenFechaRegistro = DateTime.Now;
+            _context.Examenes.Add(new Examen
+            {
+                ExamenNombre = nombre,
+                ExamenDescripcion = examen.ExamenDescripcion?.Trim(),
+                ExamenPrecio = examen.ExamenPrecio,
+                ExamenEstado = true,
+                ExamenFechaRegistro = _reloj.Ahora
+            });
 
-            _context.Examenes.Add(examen);
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = $"Examen '{examen.ExamenNombre}' registrado exitosamente.";
+            TempData["Success"] = $"Examen '{nombre}' registrado exitosamente.";
             return RedirectToAction(nameof(CrearExamen));
         }
 
@@ -226,134 +240,131 @@ namespace CIVS.Controllers
         // ── POST: /Laboratorio/CrearReceta ───────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearReceta(
-            int ConsultaId,
-            string? RecetaObservaciones,
-            List<int?>? MedicamentoId,
-            List<string?>? Dosis,
-            List<string?>? Frecuencia,
-            List<string?>? Duracion,
-            List<string?>? Indicaciones)
+        public async Task<IActionResult> CrearReceta(CrearRecetaLaboratorioViewModel modelo)
         {
-            MedicamentoId ??= new List<int?>();
-            Dosis ??= new List<string?>();
-            Frecuencia ??= new List<string?>();
-            Duracion ??= new List<string?>();
-            Indicaciones ??= new List<string?>();
-
-            if (ConsultaId == 0)
+            // Las filas sin medicamento se descartan junto con sus errores.
+            for (int i = 0; i < modelo.Medicamentos.Count; i++)
             {
-                ModelState.AddModelError("", "Debe seleccionar una consulta.");
-                TempData["Error"] = "Debe seleccionar una consulta.";
-                await CargarConsultas();
-                await CargarMedicamentosJson();
-                return View();
+                if (!modelo.Medicamentos[i].EstaVacia)
+                    continue;
+
+                foreach (var clave in ModelState.Keys
+                             .Where(k => k.StartsWith($"Medicamentos[{i}]", StringComparison.Ordinal))
+                             .ToList())
+                {
+                    ModelState.Remove(clave);
+                }
             }
 
-            var consultaExiste = await _context.Consultas
-                .AnyAsync(c => c.ConsultaId == ConsultaId && c.ConsultaEstado);
+            var lineas = modelo.MedicamentosConDatos.ToList();
 
-            if (!consultaExiste)
-            {
-                ModelState.AddModelError("", "La consulta seleccionada no existe o está inactiva.");
-                TempData["Error"] = "La consulta seleccionada no existe o está inactiva.";
-                await CargarConsultas(ConsultaId);
-                await CargarMedicamentosJson();
-                return View();
-            }
-
-            var medicamentosSeleccionados = MedicamentoId
-                .Where(id => id.HasValue && id.Value > 0)
-                .Select(id => id!.Value)
-                .ToList();
-
-            if (!medicamentosSeleccionados.Any())
+            if (!lineas.Any())
             {
                 ModelState.AddModelError("", "Debe agregar al menos un medicamento válido a la receta.");
                 TempData["Error"] = "Debe agregar al menos un medicamento válido a la receta.";
-                await CargarConsultas(ConsultaId);
+                await CargarConsultas(modelo.ConsultaId);
                 await CargarMedicamentosJson();
-                return View();
+                return View(modelo);
             }
 
-            var medicamentosExistentes = await _context.Medicamentos
-                .Where(m => medicamentosSeleccionados.Contains(m.MedicamentoId) && m.MedicamentoEstado)
+            if (modelo.ConsultaId > 0)
+            {
+                var consultaExiste = await _context.Consultas
+                    .AnyAsync(c => c.ConsultaId == modelo.ConsultaId && c.ConsultaEstado);
+
+                if (!consultaExiste)
+                {
+                    ModelState.AddModelError("", "La consulta seleccionada no existe o está inactiva.");
+                }
+            }
+
+            var idsRecetados = lineas.Select(l => l.MedicamentoId).Distinct().ToList();
+
+            var idsValidos = await _context.Medicamentos
+                .Where(m => idsRecetados.Contains(m.MedicamentoId) && m.MedicamentoEstado)
                 .Select(m => m.MedicamentoId)
                 .ToListAsync();
 
-            var idsNoValidos = medicamentosSeleccionados
-                .Where(id => !medicamentosExistentes.Contains(id))
-                .ToList();
-
-            if (idsNoValidos.Any())
+            if (idsValidos.Count != idsRecetados.Count)
             {
                 ModelState.AddModelError("", "Uno o más medicamentos seleccionados no existen o están inactivos.");
-                TempData["Error"] = "Uno o más medicamentos seleccionados no existen o están inactivos.";
-                await CargarConsultas(ConsultaId);
-                await CargarMedicamentosJson();
-                return View();
             }
 
-            using var transaction = await _context.Database.BeginTransactionAsync();
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = string.Join(" ", ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .Where(m => !string.IsNullOrWhiteSpace(m)));
+
+                await CargarConsultas(modelo.ConsultaId);
+                await CargarMedicamentosJson();
+                return View(modelo);
+            }
+
+            // EnableRetryOnFailure impide abrir transacciones a mano: se delega la
+            // ejecución en la estrategia de reintentos. Sin esto, CrearReceta fallaba
+            // siempre con "SqlServerRetryingExecutionStrategy does not support
+            // user-initiated transactions".
+            var estrategia = _context.Database.CreateExecutionStrategy();
 
             try
             {
+                return await estrategia.ExecuteAsync<IActionResult>(async () =>
+                {
+                _context.ChangeTracker.Clear();
+
+                await using var transaction = await _context.Database.BeginTransactionAsync();
+
                 var receta = new Receta
                 {
-                    ConsultaId = ConsultaId,
-                    RecetaObservaciones = RecetaObservaciones,
-                    RecetaFechaEmision = DateTime.Now,
+                    ConsultaId = modelo.ConsultaId,
+                    RecetaObservaciones = modelo.RecetaObservaciones?.Trim(),
+                    RecetaFechaEmision = _reloj.Ahora,
                     RecetaEstado = true
                 };
+
+                // Cada línea conserva SU posología: al viajar como objeto, la dosis
+                // no puede desplazarse de un medicamento a otro.
+                foreach (var linea in lineas)
+                {
+                    receta.RecetaDetalles.Add(new RecetaDetalle
+                    {
+                        MedicamentoId = linea.MedicamentoId,
+                        Dosis = linea.Dosis?.Trim(),
+                        Frecuencia = linea.Frecuencia?.Trim(),
+                        Duracion = linea.Duracion?.Trim(),
+                        Indicaciones = linea.Indicaciones?.Trim()
+                    });
+                }
 
                 _context.Recetas.Add(receta);
                 await _context.SaveChangesAsync();
 
-                for (int i = 0; i < MedicamentoId.Count; i++)
-                {
-                    if (!MedicamentoId[i].HasValue || MedicamentoId[i].Value <= 0)
-                        continue;
-
-                    _context.RecetaDetalles.Add(new RecetaDetalle
-                    {
-                        RecetaId = receta.RecetaId,
-                        MedicamentoId = MedicamentoId[i].Value,
-                        Dosis = i < Dosis.Count ? Dosis[i] : null,
-                        Frecuencia = i < Frecuencia.Count ? Frecuencia[i] : null,
-                        Duracion = i < Duracion.Count ? Duracion[i] : null,
-                        Indicaciones = i < Indicaciones.Count ? Indicaciones[i] : null
-                    });
-                }
-
-                await _context.SaveChangesAsync();
-
-                await CrearFacturaPendientePorRecetaAsync(receta.RecetaId);
+                await _facturacion.AgregarRecetaAFacturaPendienteAsync(receta.RecetaId);
 
                 await transaction.CommitAsync();
 
                 TempData["Success"] = "Receta médica creada exitosamente. También se generó una factura pendiente en Corte de Caja.";
                 return RedirectToAction(nameof(CrearReceta));
+                });
             }
             catch (DbUpdateException ex)
             {
-                await transaction.RollbackAsync();
-
                 var mensajeError = ex.InnerException?.Message ?? ex.Message;
                 TempData["Error"] = $"Error de base de datos al crear la receta: {mensajeError}";
 
-                await CargarConsultas(ConsultaId);
+                await CargarConsultas(modelo.ConsultaId);
                 await CargarMedicamentosJson();
-                return View();
+                return View(modelo);
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync();
-
                 TempData["Error"] = $"Error inesperado al crear la receta: {ex.Message}";
 
-                await CargarConsultas(ConsultaId);
+                await CargarConsultas(modelo.ConsultaId);
                 await CargarMedicamentosJson();
-                return View();
+                return View(modelo);
             }
         }
 
@@ -446,89 +457,5 @@ namespace CIVS.Controllers
         }
 
 
-        private async Task CrearFacturaPendientePorRecetaAsync(int recetaId)
-        {
-            var receta = await _context.Recetas
-                .Include(r => r.Consulta)
-                    .ThenInclude(c => c.Cita)
-                        .ThenInclude(ci => ci.Paciente)
-                .Include(r => r.RecetaDetalles)
-                    .ThenInclude(rd => rd.Medicamento)
-                .FirstOrDefaultAsync(r => r.RecetaId == recetaId);
-
-            if (receta == null || receta.Consulta?.Cita == null)
-                return;
-
-            var citaId = receta.Consulta.CitaId;
-
-            var factura = await _context.Facturas
-                .FirstOrDefaultAsync(f =>
-                    f.CitaId == citaId &&
-                    f.FacturaEstado == EstadoFactura.Emitida);
-
-            if (factura == null)
-            {
-                int correlativo = await _context.Facturas.CountAsync() + 1;
-
-                factura = new Factura
-                {
-                    FacturaNumero = $"FAC-{correlativo:D6}",
-                    PacienteId = receta.Consulta.Cita.PacienteId,
-                    CitaId = citaId,
-                    FacturaFecha = DateTime.Now,
-                    FacturaSubtotal = 0,
-                    FacturaDescuento = 0,
-                    FacturaImpuesto = 0,
-                    FacturaTotal = 0,
-                    FacturaEstado = EstadoFactura.Emitida,
-                    FacturaFechaRegistro = DateTime.Now
-                };
-
-                _context.Facturas.Add(factura);
-                await _context.SaveChangesAsync();
-            }
-
-            decimal subtotalAgregado = 0;
-
-            foreach (var detalle in receta.RecetaDetalles)
-            {
-                var medicamento = detalle.Medicamento;
-
-                if (medicamento == null)
-                    continue;
-
-                decimal precio = medicamento.MedicamentoPrecio ?? 0;
-                int cantidad = 1;
-                decimal descuento = 0;
-                decimal totalLinea = (cantidad * precio) - descuento;
-
-                if (totalLinea < 0)
-                    totalLinea = 0;
-
-                subtotalAgregado += totalLinea;
-
-                _context.FacturaDetalle.Add(new FacturaDetalle
-                {
-                    FacturaId = factura.FacturaId,
-                    MedicamentoId = medicamento.MedicamentoId,
-                    DetalleDescripcion = $"{medicamento.MedicamentoNombre}" +
-                                         $"{(!string.IsNullOrWhiteSpace(medicamento.MedicamentoPresentacion) ? " — " + medicamento.MedicamentoPresentacion : "")}" +
-                                         $"{(!string.IsNullOrWhiteSpace(medicamento.MedicamentoConcentracion) ? " " + medicamento.MedicamentoConcentracion : "")}" +
-                                         $"{(!string.IsNullOrWhiteSpace(detalle.Dosis) ? " — " + detalle.Dosis : "")}",
-                    DetalleCantidad = cantidad,
-                    DetallePrecioUnitario = precio,
-                    DetalleDescuento = descuento,
-                    DetalleTotalLinea = totalLinea
-                });
-            }
-
-            factura.FacturaSubtotal += subtotalAgregado;
-            factura.FacturaTotal = (factura.FacturaSubtotal - factura.FacturaDescuento) + factura.FacturaImpuesto;
-
-            if (factura.FacturaTotal < 0)
-                factura.FacturaTotal = 0;
-
-            await _context.SaveChangesAsync();
-        }
     }
 }

@@ -1,32 +1,31 @@
-﻿@model CIVS.Models.Paciente
+﻿@model CIVS.Models.ViewModels.PacienteViewModel
 
 @{
     ViewData["Title"] = "Editar paciente";
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Front Office
-                </span>
-                <span class="text-muted small">Pacientes</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34;">
-                Editar paciente
-            </h2>
-
-            <p class="text-muted mb-0">
-                Modificá la información general del paciente.
-            </p>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
+            </span>
+            Editar paciente
+        </h1>
+        <p class="civs-page-sub">
+            Modificá la información general del paciente.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <div class="civs-acciones">
+        <a asp-controller="Paciente" asp-action="Index" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a pacientes
+        </a>
+    </div>
+</div>
+
+<div class="card p-4">
 
     <form asp-action="EditarPaciente" method="post" class="row g-3">
         @Html.AntiForgeryToken()
@@ -37,6 +36,13 @@
             <label asp-for="PacienteDPI" class="form-label">DPI</label>
             <input asp-for="PacienteDPI" class="form-control" />
             <span asp-validation-for="PacienteDPI" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="PacienteNIT" class="form-label">NIT (para facturar)</label>
+            <input asp-for="PacienteNIT" class="form-control" placeholder="Opcional" />
+            <span asp-validation-for="PacienteNIT" class="text-danger small"></span>
+            <div class="form-text">Vacío = consumidor final (CF).</div>
         </div>
 
         <div class="col-md-4">
@@ -69,20 +75,48 @@
             <span asp-validation-for="PacienteNacimiento" class="text-danger small"></span>
         </div>
 
+        @*
+            El estado civil tiene que estar en este formulario. El POST hace
+            paciente.PacienteEstadoCivil = datos.PacienteEstadoCivil, así que
+            si el campo no viaja, llega nulo y cada edición borraba en silencio
+            el estado civil que el paciente ya tenía registrado.
+
+            La última opción conserva cualquier valor que venga de un registro
+            viejo y no esté en la lista, para no perderlo al guardar.
+        *@
+        <div class="col-md-4">
+            <label asp-for="PacienteEstadoCivil" class="form-label">Estado civil</label>
+            <select asp-for="PacienteEstadoCivil" class="form-select">
+                <option value="">— Sin indicar —</option>
+                <option value="Soltero/a">Soltero/a</option>
+                <option value="Casado/a">Casado/a</option>
+                <option value="Unido/a">Unido/a</option>
+                <option value="Divorciado/a">Divorciado/a</option>
+                <option value="Viudo/a">Viudo/a</option>
+
+                @{
+                    var conocidos = new[] { "Soltero/a", "Casado/a", "Unido/a", "Divorciado/a", "Viudo/a" };
+                    var actual = Model.PacienteEstadoCivil?.Trim();
+                }
+                @if (!string.IsNullOrWhiteSpace(actual) && !conocidos.Contains(actual))
+                {
+                    <option value="@actual">@actual</option>
+                }
+            </select>
+            <span asp-validation-for="PacienteEstadoCivil" class="text-danger small"></span>
+        </div>
+
         <div class="col-12">
             <label asp-for="PacienteDireccion" class="form-label">Dirección</label>
             <textarea asp-for="PacienteDireccion" class="form-control" rows="3"></textarea>
             <span asp-validation-for="PacienteDireccion" class="text-danger small"></span>
         </div>
 
-        <div class="col-12 d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-                Guardar cambios
-            </button>
-
-            <a asp-action="Index" class="btn btn-outline-secondary">
-                Cancelar
-            </a>
+        <div class="col-12">
+            <div class="civs-form-pie">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </div>
         </div>
     </form>
 </div>

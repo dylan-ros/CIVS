@@ -1,0 +1,56 @@
+@*
+    Controles de paginación reutilizables.
+
+    Uso desde una vista:
+        @await Html.PartialAsync("_Paginacion", new PaginacionViewModel
+        {
+            PaginaActual = Model.PaginaActual,
+            TotalPaginas = Model.TotalPaginas,
+            Desde = Model.Desde,
+            Hasta = Model.Hasta,
+            Total = Model.TotalElementos,
+            Accion = "Index",
+            Parametros = new Dictionary<string, string?> { ["q"] = q }
+        })
+*@
+@model CIVS.Models.ViewModels.PaginacionViewModel
+
+@if (Model.Total > 0)
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+
+        <div class="text-muted small">
+            Mostrando <strong>@Model.Desde</strong>–<strong>@Model.Hasta</strong>
+            de <strong>@Model.Total</strong> registro(s)
+        </div>
+
+        @if (Model.TotalPaginas > 1)
+        {
+            <nav aria-label="Paginación">
+                <ul class="pagination pagination-sm mb-0">
+
+                    <li class="page-item @(Model.PaginaActual <= 1 ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Model.UrlDePagina(Url, Model.PaginaActual - 1)"
+                           aria-label="Anterior">&laquo;</a>
+                    </li>
+
+                    @foreach (var numero in Model.PaginasVisibles())
+                    {
+                        <li class="page-item @(numero == Model.PaginaActual ? "active" : "")">
+                            <a class="page-link" href="@Model.UrlDePagina(Url, numero)">@numero</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(Model.PaginaActual >= Model.TotalPaginas ? "disabled" : "")">
+                        <a class="page-link"
+                           href="@Model.UrlDePagina(Url, Model.PaginaActual + 1)"
+                           aria-label="Siguiente">&raquo;</a>
+                    </li>
+
+                </ul>
+            </nav>
+        }
+
+    </div>
+}

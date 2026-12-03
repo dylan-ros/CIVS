@@ -1,3 +1,22 @@
-.vs/
+# Build
 bin/
 obj/
+
+# Visual Studio
+.vs/
+*.user
+
+# Perfiles de publicacion y dependencias de servicio (contienen credenciales)
+Properties/PublishProfiles/
+Properties/ServiceDependencies/
+
+# Configuracion local con secretos
+appsettings.Production.json
+appsettings.Local.json
+
+# Llaves de Data Protection (firman las cookies): nunca se versionan
+App_Data/
+
+# Resultados de pruebas
+Tests/**/TestResults/
+[Tt]est[Rr]esults/

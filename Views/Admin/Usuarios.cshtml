@@ -13,54 +13,35 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Administración
-                </span>
-                <span class="text-muted small">Usuarios del sistema</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Gestión de usuarios
-            </h2>
-
-            <p class="text-muted mb-0">
-                Consultá los usuarios registrados y filtrá la lista por rol del sistema.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2 flex-wrap">
-            <a asp-action="CrearUsuario" class="btn btn-primary">
-                + Nuevo usuario
-            </a>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+            </span>
+            Gestión de usuarios
+        </h1>
+        <p class="civs-page-sub">
+            Consultá los usuarios registrados y filtrá la lista por rol del sistema.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <div class="civs-acciones">
+        <a asp-action="CrearUsuario" class="btn btn-primary">
+            Nuevo usuario
+            </a>
+    </div>
+</div>
+
+<div class="card p-4">
 
     <!-- Filtro por rol -->
     <form asp-action="Usuarios" method="get" class="row g-2 align-items-end mb-4">
@@ -89,14 +70,13 @@
         <div>
             @if (rolIdSeleccionado.HasValue && rolIdSeleccionado.Value > 0)
             {
-                <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
+                <span class="civs-chip civs-chip-info">
                     Filtro activo por rol
                 </span>
             }
             else
             {
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
+                <span class="civs-chip civs-chip-neutro">
                     Mostrando todos los roles
                 </span>
             }
@@ -171,8 +151,7 @@
                                 {
                                     foreach (var rol in rolesActivos)
                                     {
-                                        <span class="badge rounded-pill me-1"
-                                              style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
+                                        <span class="civs-chip civs-chip-exito me-1">
                                             @rol
                                         </span>
                                     }
@@ -190,13 +169,13 @@
                             <td>
                                 @if (u.UsuarioEstado)
                                 {
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                    <span class="civs-chip civs-chip-exito">
                                         Activo
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                    <span class="civs-chip civs-chip-neutro">
                                         Inactivo
                                     </span>
                                 }
@@ -228,11 +207,6 @@
 
 @section Scripts {
     <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
+
     </script>
 }

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "civs",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "CIVS.csproj", "--launch-profile", "https"],
+      "port": 7173,
+      "url": "https://localhost:7173"
+    }
+  ]
+}

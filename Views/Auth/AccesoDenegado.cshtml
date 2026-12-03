@@ -2,17 +2,19 @@
     ViewData["Title"] = "Acceso denegado";
 }
 
-<div class="d-flex flex-column align-items-center justify-content-center"
-     style="min-height:60vh;">
-    <div class="text-center" style="max-width:420px;">
-        <div style="font-size:3.5rem; margin-bottom:12px;">🔒</div>
-        <h2 class="fw-semibold" style="color:#1a5c38;">Acceso denegado</h2>
-        <p class="text-muted mt-2">
-            No tenés los permisos necesarios para ver esta página.
-            Contactá al administrador si creés que esto es un error.
-        </p>
-        <a asp-controller="Home" asp-action="Index"
-           class="btn btn-outline-success mt-3 rounded-pill px-4">
+<div class="civs-hito" style="padding-top:12vh;">
+    <div class="civs-hito-icono">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></svg>
+    </div>
+
+    <h1 class="civs-hito-titulo">Acceso denegado</h1>
+    <p class="civs-hito-sub">
+        Tu rol no tiene permiso para ver esta pantalla. Si creés que debería tenerlo,
+        pedile al administrador que lo revise.
+    </p>
+
+    <div class="civs-hito-acciones">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">
             Volver al inicio
         </a>
     </div>

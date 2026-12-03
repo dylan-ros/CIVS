@@ -1,137 +1,168 @@
-﻿@{
+﻿@model CIVS.Models.ViewModels.CrearUsuarioViewModel
+
+@{
     ViewData["Title"] = "Crear usuario";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
+    <div class="alert alert-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+        <div>@TempData["Success"]</div>
     </div>
 }
 
 @if (!ViewData.ModelState.IsValid)
 {
-    <div class="alert alert-danger mt-3">
-        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-        {
-            <div>@error.ErrorMessage</div>
-        }
+    <div class="alert alert-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+        <div>
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <div>@error.ErrorMessage</div>
+            }
+        </div>
     </div>
 }
 
-<form asp-action="CrearUsuario" asp-controller="Admin" method="post" class="mt-3">
-    <div class="bg-white border rounded-4 shadow-sm p-4">
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" /></svg>
+            </span>
+            Crear usuario
+        </h1>
+        <p class="civs-page-sub">
+            El rol define qué puede ver y hacer la persona dentro del sistema.
+        </p>
+    </div>
 
-        <!-- Encabezado -->
-        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-            <div>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        Administración
-                    </span>
-                    <span class="text-muted small">Usuarios</span>
-                </div>
-                <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                    Crear nuevo usuario
-                </h2>
-            </div>
-        </div>
+    <div class="civs-acciones">
+        <a asp-action="Usuarios" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a usuarios
+        </a>
+    </div>
+</div>
 
-        <hr class="my-3" />
+<div class="card">
+    <div class="card-body">
 
-        <!-- Datos personales -->
-        <div class="mb-4">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <h3 class="h6 fw-semibold mb-0">Datos personales</h3>
-                <span class="text-muted small">Requeridos</span>
-            </div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Nombres</label>
-                    <input name="UsuarioNombres" id="inputNombres" class="form-control"
-                           placeholder="Ej. Dylan Gabriel" required />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Apellidos</label>
-                    <input name="UsuarioApellidos" id="inputApellidos" class="form-control"
-                           placeholder="Ej. Rosales Cabrera" required />
-                </div>
-            </div>
-        </div>
+        <form asp-action="CrearUsuario" asp-controller="Admin" method="post">
 
-        <!-- Credenciales -->
-        <div class="mb-4">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <h3 class="h6 fw-semibold mb-0">Credenciales de acceso</h3>
-                <span class="text-muted small">Campos obligatorios</span>
-            </div>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Username</label>
-                    <input name="UsuarioUsername" id="inputUsername"
-                           class="form-control" readonly
-                           style="background:#f8fdfb; color:#1a5c38; font-weight:600;" />
-                    <div class="form-text">Se genera automáticamente.</div>
+            <div class="civs-form-seccion">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                        Datos personales
+                    </h2>
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label">Correo electrónico</label>
-                    <input name="UsuarioEmail" id="inputEmail" type="email"
-                           class="form-control" readonly required
-                           style="background:#f8fdfb; color:#1a5c38; font-weight:600;" />
-                    <div class="form-text">Se genera automáticamente.</div>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Contraseña</label>
-                    <input name="UsuarioPassword" type="password" class="form-control"
-                           placeholder="Mínimo 6 caracteres" required />
-                    <div class="form-text">Se almacenará cifrada.</div>
+
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label asp-for="UsuarioNombres" class="form-label">
+                            Nombres<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="UsuarioNombres" id="inputNombres" class="form-control"
+                               placeholder="Ej. Ana Lucía" required />
+                        <span asp-validation-for="UsuarioNombres" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-5">
+                        <label asp-for="UsuarioApellidos" class="form-label">
+                            Apellidos<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="UsuarioApellidos" id="inputApellidos" class="form-control"
+                               placeholder="Ej. Pérez López" required />
+                        <span asp-validation-for="UsuarioApellidos" class="text-danger small"></span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Rol -->
-        <div class="mb-4">
-            <h3 class="h6 fw-semibold mb-2">Rol del sistema</h3>
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Rol</label>
-                    <select name="RolId" id="selectRol" class="form-select" required
-                            onchange="toggleCamposMedico()">
-                        <option value="">-- Seleccionar rol --</option>
-                        @foreach (var item in ViewBag.Roles as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
-                        {
-                            <option value="@item.Value">@item.Text</option>
-                        }
-                    </select>
+            <div class="civs-form-seccion">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></svg>
+                        Acceso al sistema
+                    </h2>
+                    <p class="civs-form-seccion-sub">
+                        El usuario y el correo se arman solos con el nombre. La contraseña se guarda
+                        cifrada y no se puede recuperar: entregala a la persona y que la cambie.
+                    </p>
                 </div>
-            </div>
-        </div>
 
-        <!-- ── Datos del médico (solo si rol = Médico) ── -->
-        <div id="seccionMedico" style="display:none;">
-            <hr class="my-3" />
-            <div class="mb-4">
-                <div class="d-flex align-items-center gap-2 mb-3">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1a5c38;">
-                        👨‍⚕️ Datos del médico
-                    </h3>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle small">
-                        Requerido para rol Médico
-                    </span>
-                </div>
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <label class="form-label">Especialidad</label>
-                        <select name="EspecialidadId" id="selectEspecialidad"
-                                class="form-select">
-                            <option value="">-- Seleccionar especialidad --</option>
-                            @if (ViewBag.Especialidades != null)
+                        <label asp-for="UsuarioUsername" class="form-label">Usuario</label>
+                        <input asp-for="UsuarioUsername" id="inputUsername"
+                               class="form-control" readonly />
+                        <div class="form-text">Se genera con el nombre y los apellidos.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="UsuarioEmail" class="form-label">Correo electrónico</label>
+                        <input asp-for="UsuarioEmail" id="inputEmail" type="email"
+                               class="form-control" readonly required />
+                        <div class="form-text">Se genera con el usuario.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="UsuarioPassword" class="form-label">
+                            Contraseña<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="UsuarioPassword" type="password" class="form-control"
+                               autocomplete="new-password"
+                               placeholder="Mínimo 6 caracteres" required />
+                        <span asp-validation-for="UsuarioPassword" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="civs-form-seccion">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                        Rol
+                    </h2>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="RolId" class="form-label">
+                            Rol en la clínica<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <select asp-for="RolId" id="selectRol" class="form-select" required
+                                onchange="toggleCamposMedico()">
+                            <option value="">— Seleccionar rol —</option>
+                            @foreach (var item in Model.Roles)
                             {
-                                @foreach (var item in ViewBag.Especialidades as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
+                                <option value="@item.Value">@item.Text</option>
+                            }
+                        </select>
+                        <span asp-validation-for="RolId" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Solo aparece cuando el rol elegido es Médico. -->
+            <div class="civs-form-seccion" id="seccionMedico" style="display:none;">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>
+                        Ficha del médico
+                        <span class="civs-chip civs-chip-exito">Requerida para este rol</span>
+                    </h2>
+                    <p class="civs-form-seccion-sub">
+                        Con esto el médico queda disponible en la agenda y su colegiado sale en las recetas.
+                    </p>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="EspecialidadId" class="form-label">Especialidad</label>
+                        <select asp-for="EspecialidadId" id="selectEspecialidad" class="form-select">
+                            <option value="">— Seleccionar especialidad —</option>
+                            @if (Model.Especialidades != null)
+                            {
+                                @foreach (var item in Model.Especialidades)
                                 {
                                     <option value="@item.Value">@item.Text</option>
                                 }
@@ -139,29 +170,32 @@
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">No. de colegiado</label>
-                        <input name="MedicoColegiado" class="form-control"
-                               placeholder="Ej. 12345" />
+                        <label asp-for="MedicoColegiado" class="form-label">No. de colegiado</label>
+                        <input asp-for="MedicoColegiado" class="form-control" placeholder="Ej. 12345" />
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Teléfono</label>
-                        <input name="MedicoTelefono" class="form-control"
-                               placeholder="Ej. 5555-1234" />
+                        <label asp-for="MedicoTelefono" class="form-label">Teléfono</label>
+                        <input asp-for="MedicoTelefono" class="form-control" inputmode="tel"
+                               placeholder="Ej. 5555 1234" />
                     </div>
                 </div>
             </div>
-        </div>
 
-        <hr class="my-4" />
+            <div class="civs-form-pie">
+                <span class="civs-form-pie-nota">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                    Los campos con <span class="civs-req" aria-hidden="true">*</span> son obligatorios.
+                </span>
+                <a asp-action="Usuarios" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Crear usuario</button>
+            </div>
+        </form>
 
-        <div class="d-flex gap-2 justify-content-end">
-            <button type="submit" class="btn btn-primary">Crear usuario</button>
-            <a asp-action="Usuarios" class="btn btn-outline-secondary">Cancelar</a>
-        </div>
     </div>
-</form>
+</div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         const inputNombres   = document.getElementById('inputNombres');
         const inputApellidos = document.getElementById('inputApellidos');
@@ -171,7 +205,7 @@
         function limpiar(str) {
             return str
                 .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[̀-ͯ]/g, '')
                 .replace(/[^a-z0-9]/g, '');
         }
 
@@ -193,13 +227,13 @@
 
             const username = iniciaNombre + primerApellido + iniciaSegundo;
             inputUsername.value = username;
-            inputEmail.value    = username + '\u0040civs.com';
+            inputEmail.value    = username + '@@civs.com';   // @@ es la arroba escapada para Razor
         }
 
         inputNombres.addEventListener('input', generarUsername);
         inputApellidos.addEventListener('input', generarUsername);
 
-        // ── Mostrar/ocultar sección médico según el rol ──────────────────────
+        // ── Mostrar/ocultar la ficha del médico según el rol ─────────────────
         function toggleCamposMedico() {
             const select   = document.getElementById('selectRol');
             const opcion   = select.options[select.selectedIndex];
@@ -212,25 +246,28 @@
             const telefono   = document.querySelector('[name="MedicoTelefono"]');
 
             if (esMedico) {
-                seccion.style.display   = 'block';
-                espSelect.required      = true;
-                colegiado.required      = true;
-                telefono.required       = true;
+                seccion.style.display = 'block';
+                espSelect.required    = true;
+                colegiado.required    = true;
+                telefono.required     = true;
             } else {
-                seccion.style.display   = 'none';
-                espSelect.required      = false;
-                colegiado.required      = false;
-                telefono.required       = false;
-                espSelect.value         = '';
-                colegiado.value         = '';
-                telefono.value          = '';
+                seccion.style.display = 'none';
+                espSelect.required    = false;
+                colegiado.required    = false;
+                telefono.required     = false;
+                espSelect.value       = '';
+                colegiado.value       = '';
+                telefono.value        = '';
             }
         }
 
-        // Auto-cerrar toast
-        setTimeout(function () {
-            const alertEl = document.querySelector('.alert.alert-success');
-            if (alertEl) bootstrap.Alert.getOrCreateInstance(alertEl).close();
-        }, 3000);
+        // Si el formulario vuelve con errores de validación y el rol elegido era
+        // Médico, la ficha tiene que seguir visible: antes se ocultaba y el
+        // usuario no veía qué campo estaba mal.
+        document.addEventListener('DOMContentLoaded', function () {
+            if (document.getElementById('selectRol').value) {
+                toggleCamposMedico();
+            }
+        });
     </script>
 }

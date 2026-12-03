@@ -53,5 +53,12 @@ namespace CIVS.Models
         public ICollection<FacturaDetalle> Detalles { get; set; } = new List<FacturaDetalle>();
         public ICollection<Pago> Pagos { get; set; } = new List<Pago>();
 
+        /// <summary>
+        /// Documento Tributario Electrónico de esta factura. Es null mientras la
+        /// factura esté pendiente de cobro: el DTE se emite al facturar, no al
+        /// armar el cargo interno.
+        /// </summary>
+        public FacturaDte? Dte { get; set; }
+
     }
 }

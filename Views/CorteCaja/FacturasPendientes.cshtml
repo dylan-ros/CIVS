@@ -20,36 +20,30 @@
     </div>
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#fff7ed; color:#b45309; border:1px solid #fed7aa;">
-                    Corte de Caja
-                </span>
-                <span class="text-muted small">Cobros pendientes</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34;">
-                Facturas pendientes de cobrar
-            </h2>
-
-            <p class="text-muted mb-0">
-                Aquí aparecen las recetas, servicios o productos que ya fueron facturados,
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+            </span>
+            Facturas pendientes de cobrar
+        </h1>
+        <p class="civs-page-sub">
+            Aquí aparecen las recetas, servicios o productos que ya fueron facturados,
                 pero todavía no han sido cobrados.
-            </p>
-        </div>
+        </p>
+    </div>
 
+    <div class="civs-acciones">
         <a asp-controller="CorteCaja"
            asp-action="CrearFactura"
            class="btn btn-outline-secondary btn-sm">
             Volver a nueva factura
         </a>
     </div>
+</div>
 
-    <hr class="my-3" />
+<div class="card p-4">
 
     @if (Model == null || !Model.Any())
     {
