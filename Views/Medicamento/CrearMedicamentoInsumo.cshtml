@@ -1,109 +1,110 @@
 ﻿@model CIVS.Models.ViewModels.MedicamentoViewModel
 
 @{
-    ViewData["Title"] = "Crear medicamento o insumo";
+    ViewData["Title"] = "Registrar medicamento o insumo";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div class="alert alert-success">@TempData["Success"]</div>
+    <div class="alert alert-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+        <div>@TempData["Success"]</div>
+    </div>
 }
 
-<form asp-action="CrearMedicamentoInsumo" asp-controller="Medicamento" method="post" class="mt-3">
-    <div class="bg-white border rounded-4 shadow-sm p-4">
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a4.95 4.95 0 01-7-7l6-6a4.95 4.95 0 017 7z" /><line x1="8.5" y1="8.5" x2="15.5" y2="15.5" /></svg>
+            </span>
+            Registrar medicamento o insumo
+        </h1>
+        <p class="civs-page-sub">
+            Lo que registrés acá es lo que aparece al recetar y al cobrar.
+        </p>
+    </div>
 
-        <!-- Encabezado -->
-        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-            <div>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        Farmacia
-                    </span>
-                    <span class="text-muted small">Medicamentos e Insumos</span>
-                </div>
-                <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                    Registrar medicamento o insumo
-                </h2>
-            </div>
-        </div>
+    <div class="civs-acciones">
+        <a asp-controller="Medicamento" asp-action="Index" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a farmacia
+        </a>
+    </div>
+</div>
 
-        <hr class="my-3" />
+<div class="card">
+    <div class="card-body">
 
-        <!-- Datos del medicamento -->
-        <div class="mb-4">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <h3 class="h6 fw-semibold mb-0">Datos del medicamento o insumo</h3>
-                <span class="text-muted small">Campos obligatorios</span>
-            </div>
-
-            <div class="row g-3">
-                <div class="col-md-8">
-                    <label asp-for="MedicamentoNombre" class="form-label">Nombre</label>
-                    <input asp-for="MedicamentoNombre" class="form-control"
-                           placeholder="Ej. Amoxicilina, Gasa estéril, Suero fisiológico" />
-                    <span asp-validation-for="MedicamentoNombre" class="text-danger small"></span>
-                </div>
-
-                <div class="col-md-4">
-                    <label asp-for="MedicamentoPresentacion" class="form-label">
-                        Presentación
-                        <span class="text-muted fw-normal">(opcional)</span>
-                    </label>
-                    <input asp-for="MedicamentoPresentacion" class="form-control"
-                           placeholder="Ej. Tabletas, Jarabe, Crema" />
-                    <span asp-validation-for="MedicamentoPresentacion" class="text-danger small"></span>
+        <form asp-action="CrearMedicamentoInsumo" asp-controller="Medicamento" method="post">
+            <div class="civs-form-seccion">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                        Identificación
+                    </h2>
+                    <p class="civs-form-seccion-sub">
+                        Un insumo sin presentación ni concentración también sirve: gasas, jeringas, suero.
+                    </p>
                 </div>
 
-                <div class="col-md-4">
-                    <label asp-for="MedicamentoConcentracion" class="form-label">
-                        Concentración
-                        <span class="text-muted fw-normal">(opcional)</span>
-                    </label>
-                    <input asp-for="MedicamentoConcentracion" class="form-control"
-                           placeholder="Ej. 500 mg, 5 mg/5 ml" />
-                    <span asp-validation-for="MedicamentoConcentracion" class="text-danger small"></span>
-                </div>
-
-                <div class="col-md-4">
-                    <label asp-for="MedicamentoUnidad" class="form-label">
-                        Unidad
-                        <span class="text-muted fw-normal">(opcional)</span>
-                    </label>
-                    <input asp-for="MedicamentoUnidad" class="form-control"
-                           placeholder="Ej. Caja x 10, Frasco 120ml" />
-                    <span asp-validation-for="MedicamentoUnidad" class="text-danger small"></span>
-                </div>
-
-                <div class="col-md-4">
-                    <label asp-for="MedicamentoPrecio" class="form-label">
-                        Precio unitario
-                        <span class="text-muted fw-normal">(opcional)</span>
-                    </label>
-                    <div class="input-group">
-                        <span class="input-group-text">Q</span>
-                        <input asp-for="MedicamentoPrecio" type="number" step="0.01" min="0"
-                               class="form-control" placeholder="0.00" />
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label asp-for="MedicamentoNombre" class="form-label">
+                            Nombre<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="MedicamentoNombre" class="form-control"
+                               placeholder="Ej. Amoxicilina, Gasa estéril, Suero fisiológico" />
+                        <span asp-validation-for="MedicamentoNombre" class="text-danger small"></span>
                     </div>
-                    <span asp-validation-for="MedicamentoPrecio" class="text-danger small"></span>
+
+                    <div class="col-md-4">
+                        <label asp-for="MedicamentoPresentacion" class="form-label">Presentación</label>
+                        <input asp-for="MedicamentoPresentacion" class="form-control"
+                               placeholder="Ej. Tabletas, Jarabe, Crema" />
+                        <span asp-validation-for="MedicamentoPresentacion" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MedicamentoConcentracion" class="form-label">Concentración</label>
+                        <input asp-for="MedicamentoConcentracion" class="form-control"
+                               placeholder="Ej. 500 mg, 5 mg/5 ml" />
+                        <span asp-validation-for="MedicamentoConcentracion" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MedicamentoUnidad" class="form-label">Unidad de venta</label>
+                        <input asp-for="MedicamentoUnidad" class="form-control"
+                               placeholder="Ej. Caja x 10, Frasco 120 ml" />
+                        <span asp-validation-for="MedicamentoUnidad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MedicamentoPrecio" class="form-label">Precio unitario</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Q</span>
+                            <input asp-for="MedicamentoPrecio" type="number" step="0.01" min="0"
+                                   class="form-control" placeholder="0.00" />
+                        </div>
+                        <span asp-validation-for="MedicamentoPrecio" class="text-danger small"></span>
+                        <div class="form-text">El IVA ya va incluido en este precio.</div>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <hr class="my-4" />
-
-        <!-- Botones -->
-        <div class="d-flex gap-2 justify-content-end">
-            <button type="submit" class="btn btn-primary">Guardar medicamento</button>
-            <a asp-controller="Medicamento" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
-        </div>
+            <div class="civs-form-pie">
+                <span class="civs-form-pie-nota">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                    Los campos con <span class="civs-req" aria-hidden="true">*</span> son obligatorios.
+                </span>
+                <a asp-controller="Medicamento" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
 
     </div>
-</form>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-
-    </script>
 }

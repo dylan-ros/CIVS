@@ -6,7 +6,10 @@
 
 @if (TempData["Success"] != null)
 {
-    <div class="alert alert-success">@TempData["Success"]</div>
+    <div class="alert alert-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+        <div>@TempData["Success"]</div>
+    </div>
 }
 
 @if (!ViewData.ModelState.IsValid)
@@ -14,14 +17,39 @@
     var errores = ViewData.ModelState.Values.SelectMany(v => v.Errors).ToList();
     if (errores.Any())
     {
-        <div class="alert alert-danger mt-3">
-            @foreach (var e in errores)
-            {
-                <div>@e.ErrorMessage</div>
-            }
+        <div class="alert alert-danger">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+            <div>
+                @foreach (var e in errores)
+                {
+                    <div>@e.ErrorMessage</div>
+                }
+            </div>
         </div>
     }
 }
+
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+            </span>
+            Programar cita
+        </h1>
+        <p class="civs-page-sub">
+            Elegí el horario en el calendario: solo se habilitan las horas en que el médico atiende.
+        </p>
+    </div>
+
+    <div class="civs-acciones">
+        <a asp-action="Index" class="btn btn-outline-secondary btn-icono"
+           title="Salir sin guardar la cita">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a la agenda
+        </a>
+    </div>
+</div>
 
 <style>
     #calendario {
@@ -207,56 +235,6 @@
         background: #f0faf4 !important;
     }
 
-    /* ── Buscador dropdown compartido ───────────────────── */
-    .buscador-resultados {
-        position: absolute;
-        z-index: 1050;
-        background: #fff;
-        border: 1.5px solid #d4e4da;
-        border-radius: 10px;
-        box-shadow: 0 4px 16px rgba(0,0,0,.1);
-        max-height: 220px;
-        overflow-y: auto;
-        min-width: 100%;
-        scrollbar-width: thin;
-        scrollbar-color: #cde8d8 #f8fdfb;
-    }
-
-        .buscador-resultados::-webkit-scrollbar {
-            width: 4px;
-        }
-
-        .buscador-resultados::-webkit-scrollbar-thumb {
-            background: #b0d4be;
-            border-radius: 10px;
-        }
-
-    .resultado-item {
-        cursor: pointer;
-        border-bottom: 1px solid #f0f4f2;
-        font-size: .82rem;
-        padding: 8px 12px;
-        transition: background .1s;
-    }
-
-        .resultado-item:last-child {
-            border-bottom: none;
-        }
-
-        .resultado-item:hover {
-            background: #f0faf4;
-        }
-
-    .seleccionado-badge {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: #f0faf4;
-        border: 1.5px solid #cfeedd;
-        border-radius: 8px;
-        padding: 6px 12px;
-        margin-top: 6px;
-    }
 </style>
 
 <form asp-action="CrearCitas" asp-controller="Cita" method="post" class="mt-3">
@@ -269,166 +247,149 @@
 
     <div class="row g-3">
 
-        <!-- ── COLUMNA IZQUIERDA ── -->
+        <!-- ── COLUMNA IZQUIERDA: los datos de la cita ── -->
         <div class="col-lg-4">
-            <div class="bg-white border rounded-4 shadow-sm p-4">
-
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        Front Office
-                    </span>
-                    <span class="text-muted small">Citas</span>
+            <div class="card">
+                <div class="card-header">
+                    <span>Datos de la cita</span>
                 </div>
-                <h2 class="fw-semibold mb-4" style="color:#1e7e34; font-size:1.2rem;">
-                    Programar nueva cita
-                </h2>
+                <div class="card-body">
 
-                <!-- Horario seleccionado -->
-                <div class="civs-horario" id="resumen-horario"></div>
+                    <!-- Lo que se eligió en el calendario -->
+                    <div class="civs-horario" id="resumen-horario"></div>
 
-                <!-- Filtro por especialidad -->
-                <div class="mb-4">
-                    <h3 class="h6 fw-semibold mb-2">Especialidad</h3>
-                    <div class="d-flex flex-column gap-1">
-                        <div class="form-check">
-                            <input class="form-check-input especialidad-radio"
-                                   type="radio" name="especialidadFiltro"
-                                   value="" id="esp-todas" checked
-                                   onchange="filtrarMedicosPorEspecialidad()" />
-                            <label class="form-check-label small" for="esp-todas">
-                                Todas las especialidades
+                    <div class="civs-form-seccion">
+                        <div class="civs-form-seccion-cab">
+                            <h2 class="civs-form-seccion-titulo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                                Quién atiende a quién
+                            </h2>
+                        </div>
+
+                        @*
+                            Lista desplegable y no una fila de radios: con trece
+                            especialidades, los radios empujaban los campos de
+                            paciente y médico fuera de la pantalla, y había que
+                            hacer scroll para llenar el formulario.
+                        *@
+                        <div class="mb-3">
+                            <label for="especialidadFiltro" class="form-label">Especialidad</label>
+                            <select class="form-select especialidad-radio"
+                                    id="especialidadFiltro" name="especialidadFiltro">
+                                <option value="">Todas las especialidades</option>
+                                @foreach (var esp in ViewBag.Especialidades as List<CIVS.Models.Especialidad>)
+                                {
+                                    <option value="@esp.EspecialidadId">@esp.EspecialidadNombre</option>
+                                }
+                            </select>
+                            <div class="form-text">Filtra la lista de médicos y el calendario.</div>
+                        </div>
+
+                        <div class="mb-3 civs-autocomplete">
+                            <label for="buscarPaciente" class="form-label">
+                                Paciente<span class="civs-req" aria-hidden="true">*</span>
                             </label>
-                        </div>
-                        @foreach (var esp in ViewBag.Especialidades as List<CIVS.Models.Especialidad>)
-                        {
-                            <div class="form-check">
-                                <input class="form-check-input especialidad-radio"
-                                       type="radio" name="especialidadFiltro"
-                                       value="@esp.EspecialidadId"
-                                       id="esp-@esp.EspecialidadId"
-                                       onchange="filtrarMedicosPorEspecialidad()" />
-                                <label class="form-check-label small" for="esp-@esp.EspecialidadId">
-                                    @esp.EspecialidadNombre
-                                </label>
+                            <input type="hidden" name="PacienteId" id="PacienteId" value="" />
+                            <input type="text" id="buscarPaciente" class="form-control"
+                                   placeholder="Nombre, apellido o DPI..." autocomplete="off" />
+                            <div id="resultadosPaciente" class="buscador-resultados" style="display:none;"></div>
+                            <div id="pacienteSeleccionado" class="seleccionado-badge" style="display:none;">
+                                <span id="nombrePacienteSeleccionado"></span>
+                                <button type="button" class="civs-linea-quitar position-static"
+                                        onclick="limpiarPaciente()"
+                                        title="Cambiar paciente"
+                                        aria-label="Cambiar paciente">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                                </button>
                             </div>
-                        }
-                    </div>
-                </div>
-
-                <hr class="my-3" />
-
-                <!-- ── Buscador Paciente ── -->
-                <div class="mb-3 position-relative">
-                    <label class="form-label fw-semibold small">
-                        Paciente <span class="text-danger">*</span>
-                    </label>
-                    <input type="hidden" name="PacienteId" id="PacienteId" value="" />
-                    <input type="text" id="buscarPaciente"
-                           class="form-control form-control-sm"
-                           placeholder="Buscá por nombre, apellido o DPI..."
-                           autocomplete="off" />
-                    <div id="resultadosPaciente" class="buscador-resultados" style="display:none;"></div>
-                    <div id="pacienteSeleccionado" class="seleccionado-badge" style="display:none;">
-                        <span class="small fw-semibold" style="color:#1a5c38;"
-                              id="nombrePacienteSeleccionado"></span>
-                        <button type="button" class="btn-close"
-                                style="font-size:.6rem;"
-                                onclick="limpiarPaciente()"
-                                title="Cambiar paciente"></button>
-                    </div>
-                    <span asp-validation-for="PacienteId" class="text-danger small"></span>
-                </div>
-
-                <!-- ── Buscador Médico ── -->
-                <div class="mb-3 position-relative">
-                    <label class="form-label fw-semibold small">
-                        Médico <span class="text-danger">*</span>
-                    </label>
-                    <input type="hidden" name="MedicoId" id="MedicoId" value="" />
-                    <input type="text" id="buscarMedico"
-                           class="form-control form-control-sm"
-                           placeholder="Buscá por nombre, apellido o colegiado..."
-                           autocomplete="off" />
-                    <div id="resultadosMedico" class="buscador-resultados" style="display:none;"></div>
-                    <div id="medicoSeleccionado" class="seleccionado-badge" style="display:none;">
-                        <span class="small fw-semibold" style="color:#1a5c38;"
-                              id="nombreMedicoSeleccionado"></span>
-                        <button type="button" class="btn-close"
-                                style="font-size:.6rem;"
-                                onclick="limpiarMedico()"
-                                title="Cambiar médico"></button>
-                    </div>
-                    <span asp-validation-for="MedicoId" class="text-danger small"></span>
-                </div>
-
-                <!-- Motivo -->
-                <div class="mb-4">
-                    <label asp-for="CitaMotivo" class="form-label fw-semibold small">
-                        Motivo de consulta <span class="text-danger">*</span>
-                    </label>
-                    <textarea asp-for="CitaMotivo"
-                              class="form-control form-control-sm" rows="3"
-                              placeholder="Describa el motivo de la cita..."></textarea>
-                    <span asp-validation-for="CitaMotivo" class="text-danger small"></span>
-                </div>
-
-                <!-- Leyenda -->
-                <div class="mb-4">
-                    <p class="text-muted small fw-semibold mb-2">Leyenda</p>
-                    <div class="d-flex flex-column gap-1">
-                        <div class="d-flex align-items-center gap-2">
-                            <span style="width:12px;height:12px;border-radius:3px;background:#d1fae5;border:1px solid #065f46;display:inline-block;"></span>
-                            <span class="small text-muted">Horario disponible</span>
+                            <span asp-validation-for="PacienteId" class="text-danger small"></span>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span style="width:12px;height:12px;border-radius:3px;background:#6366f1;display:inline-block;"></span>
-                            <span class="small text-muted">Tu selección actual</span>
+
+                        <div class="mb-3 civs-autocomplete">
+                            <label for="buscarMedico" class="form-label">
+                                Médico<span class="civs-req" aria-hidden="true">*</span>
+                            </label>
+                            <input type="hidden" name="MedicoId" id="MedicoId" value="" />
+                            <input type="text" id="buscarMedico" class="form-control"
+                                   placeholder="Nombre, apellido o colegiado..." autocomplete="off" />
+                            <div id="resultadosMedico" class="buscador-resultados" style="display:none;"></div>
+                            <div id="medicoSeleccionado" class="seleccionado-badge" style="display:none;">
+                                <span id="nombreMedicoSeleccionado"></span>
+                                <button type="button" class="civs-linea-quitar position-static"
+                                        onclick="limpiarMedico()"
+                                        title="Cambiar médico"
+                                        aria-label="Cambiar médico">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="MedicoId" class="text-danger small"></span>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span style="width:12px;height:12px;border-radius:3px;background:#f59e0b;display:inline-block;"></span>
-                            <span class="small text-muted">Programada</span>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span style="width:12px;height:12px;border-radius:3px;background:#3b82f6;display:inline-block;"></span>
-                            <span class="small text-muted">Confirmada</span>
-                        </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span style="width:12px;height:12px;border-radius:3px;background:#10b981;display:inline-block;"></span>
-                            <span class="small text-muted">Atendida</span>
+
+                        <div>
+                            <label asp-for="CitaMotivo" class="form-label">
+                                Motivo de la consulta<span class="civs-req" aria-hidden="true">*</span>
+                            </label>
+                            <textarea asp-for="CitaMotivo" class="form-control" rows="3"
+                                      placeholder="Ej. Control de presión, dolor abdominal, revisión de resultados..."></textarea>
+                            <span asp-validation-for="CitaMotivo" class="text-danger small"></span>
                         </div>
                     </div>
-                </div>
 
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm w-100"
-                            id="btnGuardar" disabled>
-                        Guardar cita
-                    </button>
-                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm"
-                       title="Salir sin guardar la cita">
-                        Volver al listado
-                    </a>
-                </div>
-                <p class="text-muted small mt-2 text-center" id="aviso-seleccion">
-                    Seleccioná un horario en el calendario para habilitar este botón.
-                </p>
+                    <div class="civs-form-seccion">
+                        <div class="civs-form-seccion-cab">
+                            <h2 class="civs-form-seccion-titulo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                                Qué significa cada color
+                            </h2>
+                        </div>
 
+                        <div class="civs-leyenda">
+                            <div class="civs-leyenda-item">
+                                <span class="civs-leyenda-muestra" style="--muestra:#d1fae5;"></span>
+                                Horario en que el médico atiende
+                            </div>
+                            <div class="civs-leyenda-item">
+                                <span class="civs-leyenda-muestra" style="--muestra:#6366f1;"></span>
+                                Lo que acabás de seleccionar
+                            </div>
+                            <div class="civs-leyenda-item">
+                                <span class="civs-leyenda-muestra" style="--muestra:#f59e0b;"></span>
+                                Programada
+                            </div>
+                            <div class="civs-leyenda-item">
+                                <span class="civs-leyenda-muestra" style="--muestra:#3b82f6;"></span>
+                                Confirmada
+                            </div>
+                            <div class="civs-leyenda-item">
+                                <span class="civs-leyenda-muestra" style="--muestra:#10b981;"></span>
+                                Atendida
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="civs-form-pie">
+                        <button type="submit" class="btn btn-primary w-100" id="btnGuardar" disabled>
+                            Guardar cita
+                        </button>
+                    </div>
+                    <p class="civs-form-pie-nota mt-2" id="aviso-seleccion">
+                        Elegí un horario en el calendario para habilitar el botón.
+                    </p>
+
+                </div>
             </div>
         </div>
 
         <!-- ── COLUMNA DERECHA: Calendario ── -->
         <div class="col-lg-8">
-            <div class="bg-white border rounded-4 shadow-sm p-4">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <h3 class="h6 fw-semibold mb-0" style="color:#1e7e34;">
-                        Agenda de citas
-                    </h3>
-                    <span class="text-muted small">
-                        Clic y arrastrá para seleccionar el horario
-                    </span>
+            <div class="card">
+                <div class="card-header">
+                    <span>Agenda</span>
+                    <span class="civs-page-sub mb-0">Clic y arrastrá sobre el horario del médico</span>
                 </div>
-                <div id="calendario"></div>
+                <div class="card-body">
+                    <div id="calendario"></div>
+                </div>
             </div>
         </div>
 
@@ -438,9 +399,9 @@
 <!-- Tooltip -->
 <div id="tooltip-cita"
      style="display:none; position:fixed; z-index:9999;
-            background:#1e293b; color:#fff; border-radius:8px;
-            padding:10px 14px; font-size:.8rem; max-width:240px;
-            pointer-events:none; box-shadow:0 4px 16px rgba(0,0,0,.2);">
+            background:var(--gris-900); color:#fff; border-radius:var(--r-sm);
+            padding:.6rem .85rem; font-size:.8rem; max-width:260px; line-height:1.45;
+            pointer-events:none; box-shadow:var(--sombra-lg);">
 </div>
 
 <!-- Modal acciones cita -->
@@ -448,40 +409,34 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 rounded-4 shadow">
             <div class="modal-header border-0 pb-0">
-                <div>
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        Cita seleccionada
-                    </span>
-                    <h5 class="modal-title mt-2 fw-semibold" style="color:#1e7e34;">
-                        Opciones de la cita
-                    </h5>
-                </div>
+                <h5 class="modal-title civs-page-title" style="font-size:1.05rem;">
+                    Opciones de la cita
+                </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
             <div class="modal-body">
-                <div class="alert alert-light border mb-3">
-                    <p class="mb-1 fw-semibold" id="modalPacienteCita">Paciente</p>
-                    <p class="mb-0 small text-muted" id="modalDetalleCita">Detalle de la cita</p>
+                <div class="civs-resumen mb-3">
+                    <p class="civs-persona-nombre" id="modalPacienteCita">Paciente</p>
+                    <p class="civs-persona-meta" id="modalDetalleCita">Detalle de la cita</p>
                 </div>
 
                 <div class="d-grid gap-2">
                     <a id="btnIrConsulta" class="btn btn-primary">
-                        Ir directamente a consulta
+                        Atender esta cita
                     </a>
 
-                    <div id="bloqueMotivoCancelacion" class="border rounded-3 p-3 bg-light" style="display:none;">
-                        <label for="motivoCancelacion" class="form-label small fw-semibold text-danger mb-1">
-                            Motivo de cancelación <span class="text-danger">*</span>
+                    <div id="bloqueMotivoCancelacion" class="civs-linea" style="display:none; padding-right:1rem;">
+                        <label for="motivoCancelacion" class="form-label">
+                            Motivo de la cancelación<span class="civs-req" aria-hidden="true">*</span>
                         </label>
                         <textarea id="motivoCancelacion"
-                                  class="form-control form-control-sm"
+                                  class="form-control"
                                   rows="3"
                                   maxlength="300"
                                   placeholder="Ej. Paciente no puede asistir, reprogramación solicitada, emergencia, etc."></textarea>
                         <div class="form-text">
-                            Este motivo quedará registrado en la cita.
+                            Queda registrado en la cita y se puede consultar después.
                         </div>
                     </div>
 
@@ -570,8 +525,8 @@
 
         function buildUrl() {
             const medico = document.getElementById('MedicoId').value;
-            const radio = document.querySelector('.especialidad-radio:checked');
-            const espId = radio ? radio.value : '';
+            const filtroEsp = document.getElementById('especialidadFiltro');
+            const espId = filtroEsp ? filtroEsp.value : '';
 
             let url = '/Cita/EventosCalendario?';
 
@@ -728,18 +683,39 @@
                     .filter(p => p.nombre.toLowerCase().includes(q) || p.dpi.includes(q))
                     .slice(0, 8);
 
+                // Cada fila se arma en el DOM y la seleccion se engancha con
+                // addEventListener, pasando el objeto. Antes el onclick se
+                // concatenaba con el nombre adentro: un apellido con apostrofo
+                // o con comillas rompia el guion o el atributo.
+                resultados.innerHTML = '';
+
                 if (!filtrados.length) {
-                    resultados.innerHTML = `
-                        <div class="px-3 py-2 text-muted small">
-                            Sin resultados para "<strong>${q}</strong>"
-                        </div>`;
+                    const vacio = document.createElement('div');
+                    vacio.className = 'autocomplete-empty';
+                    vacio.textContent = `Sin pacientes que coincidan con "${q}".`;
+                    resultados.appendChild(vacio);
                 } else {
-                    resultados.innerHTML = filtrados.map(p => `
-                        <div class="resultado-item"
-                             onclick="seleccionarPaciente(${p.id}, '${p.nombre.replace(/'/g, "\\'")}', '${p.dpi}')">
-                            <span class="fw-semibold" style="color:#1a5c38;">${p.nombre}</span>
-                            <span class="text-muted ms-2 small">${p.dpi}</span>
-                        </div>`).join('');
+                    filtrados.forEach(function (p) {
+                        const fila = document.createElement('div');
+                        fila.className = 'resultado-item';
+
+                        const nombre = document.createElement('span');
+                        nombre.className = 'autocomplete-title';
+                        nombre.textContent = p.nombre;
+
+                        const dpi = document.createElement('span');
+                        dpi.className = 'autocomplete-subtitle';
+                        dpi.textContent = `DPI ${p.dpi}`;
+
+                        fila.append(nombre, dpi);
+
+                        fila.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            seleccionarPaciente(p.id, p.nombre, p.dpi);
+                        });
+
+                        resultados.appendChild(fila);
+                    });
                 }
 
                 resultados.style.display = 'block';
@@ -750,8 +726,8 @@
                 const q = this.value.trim().toLowerCase();
                 const resultados = document.getElementById('resultadosMedico');
 
-                const radio = document.querySelector('.especialidad-radio:checked');
-                const espId = radio ? radio.value : '';
+                const filtroEsp = document.getElementById('especialidadFiltro');
+                const espId = filtroEsp ? filtroEsp.value : '';
 
                 if (q.length < 2) {
                     resultados.style.display = 'none';
@@ -769,18 +745,35 @@
                     })
                     .slice(0, 8);
 
+                resultados.innerHTML = '';
+
                 if (!filtrados.length) {
-                    resultados.innerHTML = `
-                        <div class="px-3 py-2 text-muted small">
-                            Sin resultados para "<strong>${q}</strong>"
-                        </div>`;
+                    const vacio = document.createElement('div');
+                    vacio.className = 'autocomplete-empty';
+                    vacio.textContent = `Sin médicos que coincidan con "${q}".`;
+                    resultados.appendChild(vacio);
                 } else {
-                    resultados.innerHTML = filtrados.map(m => `
-                        <div class="resultado-item"
-                             onclick="seleccionarMedico(${m.id}, '${m.nombre.replace(/'/g, "\\'")}', '${m.especialidad}')">
-                            <span class="fw-semibold" style="color:#1a5c38;">${m.nombre}</span>
-                            <span class="text-muted ms-2 small">${m.especialidad}</span>
-                        </div>`).join('');
+                    filtrados.forEach(function (m) {
+                        const fila = document.createElement('div');
+                        fila.className = 'resultado-item';
+
+                        const nombre = document.createElement('span');
+                        nombre.className = 'autocomplete-title';
+                        nombre.textContent = m.nombre;
+
+                        const esp = document.createElement('span');
+                        esp.className = 'autocomplete-subtitle';
+                        esp.textContent = m.especialidad;
+
+                        fila.append(nombre, esp);
+
+                        fila.addEventListener('mousedown', function (e) {
+                            e.preventDefault();
+                            seleccionarMedico(m.id, m.nombre, m.especialidad);
+                        });
+
+                        resultados.appendChild(fila);
+                    });
                 }
 
                 resultados.style.display = 'block';
@@ -805,7 +798,7 @@
             document.getElementById('buscarPaciente').style.display = 'none';
             document.getElementById('resultadosPaciente').style.display = 'none';
             document.getElementById('nombrePacienteSeleccionado').textContent = `${nombre} — ${dpi}`;
-            document.getElementById('pacienteSeleccionado').style.display = 'block';
+            document.getElementById('pacienteSeleccionado').style.display = 'flex';
         }
 
         function limpiarPaciente() {
@@ -821,7 +814,7 @@
             document.getElementById('buscarMedico').style.display = 'none';
             document.getElementById('resultadosMedico').style.display = 'none';
             document.getElementById('nombreMedicoSeleccionado').textContent = `${nombre} — ${especialidad}`;
-            document.getElementById('medicoSeleccionado').style.display = 'block';
+            document.getElementById('medicoSeleccionado').style.display = 'flex';
 
             recargarCalendario();
         }
@@ -838,6 +831,7 @@
 
         function filtrarMedicosPorEspecialidad() {
             limpiarMedico();
+            recargarCalendario();
         }
 
         // ── Acciones de citas reales ──────────────────────────────────────────
@@ -851,12 +845,28 @@
             document.getElementById('modalPacienteCita').textContent =
                 p.paciente ?? evento.title;
 
-            document.getElementById('modalDetalleCita').innerHTML = `
-                <strong>Médico:</strong> ${p.medico ?? 'No especificado'}<br>
-                <strong>Motivo:</strong> ${p.motivo ?? 'No especificado'}<br>
-                <strong>Estado:</strong> ${p.estado ?? 'No especificado'}<br>
-                <strong>Horario:</strong> ${formatDisplay(evento.start)} - ${formatDisplay(evento.end)}
-            `;
+            // Se arma con nodos de texto, no con innerHTML: el nombre del
+            // paciente y del médico vienen de la base y los escribe el personal
+            // de la clínica, así que no se pegan como HTML.
+            const detalle = document.getElementById('modalDetalleCita');
+            detalle.textContent = '';
+
+            [
+                ['Médico', p.medico],
+                ['Motivo', p.motivo],
+                ['Estado', p.estado]
+            ].forEach(function (par, i) {
+                if (i > 0) {
+                    detalle.appendChild(document.createElement('br'));
+                }
+
+                const etiqueta = document.createElement('strong');
+                etiqueta.textContent = par[0] + ': ';
+
+                detalle.appendChild(etiqueta);
+                detalle.appendChild(
+                    document.createTextNode(par[1] ?? 'No especificado'));
+            });
 
             // Ajusta esta ruta si tu acción de consulta tiene otro nombre.
             document.getElementById('btnIrConsulta').href =

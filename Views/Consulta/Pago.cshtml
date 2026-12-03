@@ -2,131 +2,163 @@
 
 @{
     ViewData["Title"] = "Cobro de consulta";
+
+    var metodosPago = ViewBag.MetodosPago as List<CIVS.Models.MetodoPago>
+                      ?? new List<CIVS.Models.MetodoPago>();
+    var hayMetodos = metodosPago.Any();
+
+    // Se arma acá y no dentro del atributo: un ToString("N2") en medio de un
+    // onclick entre comillas dobles corta el atributo a la mitad. Y el texto
+    // va sin apóstrofos a propósito, porque viaja dentro de una cadena de
+    // JavaScript delimitada con comilla simple.
+    var confirmacion =
+        $"Se va a registrar el pago de Q {Model.FacturaTotal:N2} y, si FEL está activo, "
+        + "se emitirá la factura electrónica. ¿El paciente ya pagó?";
 }
 
-<div class="row g-3 mt-1 justify-content-center">
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+            </span>
+            Cobrar @Model.FacturaNumero
+        </h1>
+        <p class="civs-page-sub">
+            Emitida el @Model.FacturaFecha.ToString("dd/MM/yyyy") a las @Model.FacturaFecha.ToString("HH:mm").
+        </p>
+    </div>
+
+    <div class="civs-acciones">
+        <a asp-controller="CorteCaja" asp-action="FacturasPendientes" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Pendientes de cobro
+        </a>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <!-- Lo que se cobra -->
     <div class="col-lg-7">
-
-        <div class="bg-white border rounded-4 shadow-sm p-4">
-
-            <!-- Encabezado -->
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef;color:#1e7e34;border:1px solid #cfeedd;">
-                    Caja
-                </span>
-                <span class="text-muted small">Cobro</span>
+        <div class="card">
+            <div class="card-header">
+                <span>Detalle de la factura</span>
             </div>
-            <h2 class="fw-semibold mb-1" style="color:#1a5c38;font-size:1.2rem;">
-                Factura @Model.FacturaNumero
-            </h2>
-            <p class="text-muted small mb-4">
-                @Model.FacturaFecha.ToString("dd/MM/yyyy HH:mm")
-            </p>
 
-            <!-- Paciente -->
-            <div class="d-flex align-items-center gap-3 mb-4 p-3 rounded-3"
-                 style="background:#f8fdfb;border:1px solid #d4e4da;">
-                <div style="width:44px;height:44px;border-radius:50%;
-                            background:linear-gradient(135deg,#e8f5ee,#d1fae5);
-                            display:flex;align-items:center;justify-content:center;
-                            font-weight:700;color:#1a5c38;font-size:.9rem;flex-shrink:0;">
-                    @Model.Paciente.PacienteNombres[0]@Model.Paciente.PacienteApellido[0]
-                </div>
-                <div>
-                    <p class="fw-bold mb-0 small" style="color:#1a2e22;">
-                        @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido
-                    </p>
-                    <p class="text-muted mb-0" style="font-size:.72rem;">
-                        DPI: @Model.Paciente.PacienteDPI
-                    </p>
+            <div class="card-body">
+                <div class="civs-persona civs-persona-caja">
+                    <span class="civs-persona-ini">
+                        @Model.Paciente.PacienteNombres[0]@Model.Paciente.PacienteApellido[0]
+                    </span>
+                    <div class="civs-persona-datos">
+                        <p class="civs-persona-nombre">
+                            @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido
+                        </p>
+                        <p class="civs-persona-meta">
+                            DPI @Model.Paciente.PacienteDPI
+                            @if (!string.IsNullOrWhiteSpace(Model.Paciente.PacienteNIT))
+                            {
+                                <text> · NIT @Model.Paciente.PacienteNIT</text>
+                            }
+                            else
+                            {
+                                <text> · sin NIT (consumidor final)</text>
+                            }
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Detalle de servicios -->
-            <h3 class="h6 fw-semibold mb-3" style="color:#1a5c38;">Detalle de servicios</h3>
-            <div class="table-responsive mb-4">
-                <table class="table table-sm align-middle">
+            <div class="table-responsive">
+                <table class="table align-middle">
                     <thead>
                         <tr>
-                            <th>Descripción</th>
-                            <th class="text-end">Precio</th>
+                            <th>Concepto</th>
+                            <th class="text-end">Importe</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var d in Model.Detalles)
                         {
                             <tr>
-                                <td class="small">@d.DetalleDescripcion</td>
-                                <td class="text-end small fw-semibold">
-                                    Q @d.DetalleTotalLinea.ToString("0.00")
+                                <td>@d.DetalleDescripcion</td>
+                                <td class="text-end fw-semibold">
+                                    Q @d.DetalleTotalLinea.ToString("N2")
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
 
-            <!-- Total -->
-            <div class="d-flex justify-content-between align-items-center
-                        rounded-3 px-4 py-3 mb-4"
-                 style="background:linear-gradient(135deg,#1a5c38,#2d8653);">
-                <span class="fw-bold text-white fs-6">TOTAL A PAGAR</span>
-                <span class="fw-bold text-white fs-4">
-                    Q @Model.FacturaTotal.ToString("0.00")
-                </span>
+    <!-- El cobro -->
+    <div class="col-lg-5">
+        <div class="card civs-resumen-fijo">
+            <div class="card-header">
+                <span>Registrar el pago</span>
             </div>
+            <div class="card-body">
 
-            <!-- Botón de pago -->
-            <form asp-action="RegistrarPago" asp-controller="Consulta" method="post">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="FacturaId" value="@Model.FacturaId" />
-
-                @{
-                    var metodosPago = ViewBag.MetodosPago as List<CIVS.Models.MetodoPago>
-                                      ?? new List<CIVS.Models.MetodoPago>();
-                }
-
-                @if (metodosPago.Any())
-                {
-                    <div class="mb-3">
-                        <label for="MetodoPagoId" class="form-label fw-semibold small">
-                            Método de pago
-                        </label>
-                        <select name="MetodoPagoId" id="MetodoPagoId" class="form-select" required>
-                            @foreach (var m in metodosPago)
-                            {
-                                <option value="@m.MetodoPagoId">@m.MetodoPagoNombre</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="PagoReferencia" class="form-label fw-semibold small">
-                            Referencia <span class="text-muted fw-normal">(opcional)</span>
-                        </label>
-                        <input type="text" name="PagoReferencia" id="PagoReferencia"
-                               class="form-control" maxlength="100"
-                               placeholder="No. de boleta, autorización, etc." />
-                    </div>
-                }
-                else
-                {
-                    <div class="alert alert-warning small">
-                        No hay métodos de pago activos configurados. Registrá al menos uno
-                        antes de cobrar.
-                    </div>
-                }
-
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-success btn-lg"
-                            @(metodosPago.Any() ? "" : "disabled")
-                            onclick="return confirm('¿Confirmar que el paciente ya pagó?')">
-                        ✅ Ya pagó — Confirmar pago
-                    </button>
+                <div class="civs-total">
+                    <span class="civs-total-label">Total a pagar</span>
+                    <span class="civs-total-valor">Q @Model.FacturaTotal.ToString("N2")</span>
                 </div>
-            </form>
 
+                <form asp-action="RegistrarPago" asp-controller="Consulta" method="post" class="mt-4">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="FacturaId" value="@Model.FacturaId" />
+
+                    @if (hayMetodos)
+                    {
+                        <div class="mb-3">
+                            <label for="MetodoPagoId" class="form-label">
+                                Método de pago<span class="civs-req" aria-hidden="true">*</span>
+                            </label>
+                            <select name="MetodoPagoId" id="MetodoPagoId" class="form-select" required>
+                                @foreach (var m in metodosPago)
+                                {
+                                    <option value="@m.MetodoPagoId">@m.MetodoPagoNombre</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="PagoReferencia" class="form-label">Referencia</label>
+                            <input type="text" name="PagoReferencia" id="PagoReferencia"
+                                   class="form-control" maxlength="100"
+                                   placeholder="No. de boleta, autorización, últimos 4 dígitos..." />
+                            <div class="form-text">Opcional, pero ayuda a cuadrar la caja.</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                            <div>
+                                No hay métodos de pago activos. Configurá al menos uno antes de cobrar.
+                            </div>
+                        </div>
+                    }
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg btn-icono"
+                                @(hayMetodos ? "" : "disabled")
+                                onclick="return confirm('@confirmacion')">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+                            Confirmar el pago
+                        </button>
+                    </div>
+
+                    <p class="civs-form-pie-nota mt-3">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                        Registrá el pago solo cuando ya tengas el dinero: la factura queda cobrada.
+                    </p>
+                </form>
+
+            </div>
         </div>
     </div>
 </div>

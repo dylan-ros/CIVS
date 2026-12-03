@@ -6,134 +6,181 @@
 
 @if (TempData["Error"] != null)
 {
-    <div class="alert alert-danger mt-3">@TempData["Error"]</div>
+    <div class="alert alert-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+        <div>@TempData["Error"]</div>
+    </div>
 }
 
-<form asp-action="IniciarConsulta" asp-controller="Consulta" method="post" class="mt-3">
-    <input type="hidden" name="CitaId" value="@cita!.CitaId" />
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>
+            </span>
+            Iniciar consulta
+        </h1>
+        <p class="civs-page-sub">
+            Lo que registrés acá queda en el expediente del paciente.
+        </p>
+    </div>
+
+    <div class="civs-acciones">
+        <a asp-controller="Cita" asp-action="Index" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a la agenda
+        </a>
+    </div>
+</div>
+
+<form asp-action="IniciarConsulta" asp-controller="Consulta" method="post">    <input type="hidden" name="CitaId" value="@cita!.CitaId" />
 
     <div class="row g-3">
 
         <!-- Ficha del paciente -->
         <div class="col-lg-4">
-            <div class="bg-white border rounded-4 shadow-sm p-4 h-100">
-
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef;color:#1e7e34;border:1px solid #cfeedd;">
-                        Consulta
-                    </span>
-                    <span class="text-muted small">Ficha del paciente</span>
+            <div class="card civs-ficha">
+                <div class="card-header">
+                    <span>Paciente</span>
                 </div>
+                <div class="card-body">
 
-                <!-- Avatar -->
-                <div class="d-flex align-items-center gap-3 my-3">
-                    <div style="width:52px;height:52px;border-radius:50%;
-                                background:linear-gradient(135deg,#e8f5ee,#d1fae5);
-                                display:flex;align-items:center;justify-content:center;
-                                font-weight:700;color:#1a5c38;font-size:1.1rem;flex-shrink:0;">
-                        @cita.Paciente!.PacienteNombres[0]@cita.Paciente.PacienteApellido[0]
-                    </div>
-                    <div>
-                        <p class="fw-bold mb-0" style="color:#1a2e22;">
-                            @cita.Paciente.PacienteNombres @cita.Paciente.PacienteApellido
-                        </p>
-                        <p class="text-muted small mb-0">DPI: @cita.Paciente.PacienteDPI</p>
-                    </div>
-                </div>
-
-                <hr class="my-3" />
-
-                <div class="d-flex flex-column gap-2 small">
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Teléfono</span>
-                        <span class="fw-semibold">@cita.Paciente.PacienteTelefono</span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Médico</span>
-                        <span class="fw-semibold">
-                            Dr. @cita.Medico!.MedicoNombres @cita.Medico.MedicoApellidos
+                    <div class="civs-persona">
+                        <span class="civs-persona-ini">
+                            @cita.Paciente!.PacienteNombres[0]@cita.Paciente.PacienteApellido[0]
                         </span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Especialidad</span>
-                        <span class="fw-semibold">
-                            @(cita.Medico.Especialidad?.EspecialidadNombre ?? "—")
-                        </span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Motivo</span>
-                        <span class="fw-semibold">@cita.CitaMotivo</span>
-                    </div>
-                    <div class="d-flex justify-content-between">
-                        <span class="text-muted">Horario</span>
-                        <span class="fw-semibold">
-                            @cita.CitaFechaInicio.ToString("HH:mm") —
-                            @cita.CitaFechafin.ToString("HH:mm")
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Historial -->
-                @if (historial != null && historial.Any())
-                {
-                    <hr class="my-3" />
-                    <p class="text-muted small fw-semibold mb-2">Consultas anteriores</p>
-                    @foreach (var h in historial)
-                    {
-                        <div class="border rounded-3 px-3 py-2 mb-2 small">
-                            <p class="mb-0 fw-semibold" style="color:#1a5c38;">
-                                @h.ConsultaFechaRegistro.ToString("dd/MM/yyyy")
+                        <div class="civs-persona-datos">
+                            <p class="civs-persona-nombre">
+                                @cita.Paciente.PacienteNombres @cita.Paciente.PacienteApellido
                             </p>
-                            <p class="text-muted mb-0 small">
-                                @h.ConsultaSignosVitales
+                            <p class="civs-persona-meta">DPI @cita.Paciente.PacienteDPI</p>
+                        </div>
+                    </div>
+
+                    <div class="civs-datos mt-4">
+                        <div>
+                            <span class="civs-dato-label">Teléfono</span>
+                            <p class="civs-dato-valor">@cita.Paciente.PacienteTelefono</p>
+                        </div>
+                        <div>
+                            <span class="civs-dato-label">Médico</span>
+                            <p class="civs-dato-valor">
+                                Dr. @cita.Medico!.MedicoNombres @cita.Medico.MedicoApellidos
                             </p>
                         </div>
+                        <div>
+                            <span class="civs-dato-label">Especialidad</span>
+                            <p class="civs-dato-valor">
+                                @(cita.Medico.Especialidad?.EspecialidadNombre ?? "—")
+                            </p>
+                        </div>
+                        <div>
+                            <span class="civs-dato-label">Horario</span>
+                            <p class="civs-dato-valor">
+                                @cita.CitaFechaInicio.ToString("HH:mm") – @cita.CitaFechafin.ToString("HH:mm")
+                            </p>
+                        </div>
+                        <div>
+                            <span class="civs-dato-label">Motivo</span>
+                            <p class="civs-dato-valor">@cita.CitaMotivo</p>
+                        </div>
+                    </div>
+
+                    @if (historial != null && historial.Any())
+                    {
+                        <h3 class="civs-form-seccion-titulo mt-4 mb-2">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                            Consultas anteriores
+                        </h3>
+                        <div class="civs-lista-mini">
+                            @foreach (var h in historial)
+                            {
+                                <div class="civs-lista-mini-item">
+                                    <span class="civs-lista-mini-fecha">
+                                        @h.ConsultaFechaRegistro.ToString("dd/MM/yyyy")
+                                    </span>
+                                    <p class="civs-lista-mini-texto">@h.ConsultaSignosVitales</p>
+                                </div>
+                            }
+                        </div>
                     }
-                }
+                    else
+                    {
+                        <div class="civs-vacio mt-4">
+                            <span class="civs-vacio-icono">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                            </span>
+                            <p class="civs-vacio-titulo">Primera consulta</p>
+                            <p class="civs-vacio-texto">No hay atenciones anteriores en el expediente.</p>
+                        </div>
+                    }
+                </div>
             </div>
         </div>
 
-        <!-- Formulario -->
+        <!-- Registro de la consulta -->
         <div class="col-lg-8">
-            <div class="bg-white border rounded-4 shadow-sm p-4">
-                <h2 class="fw-semibold mb-4" style="color:#1a5c38;font-size:1.2rem;">
-                    Registro de consulta
-                </h2>
+            <div class="card">
+                <div class="card-body">
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">
-                        Signos vitales <span class="text-danger">*</span>
-                    </label>
-                    <input name="ConsultaSignosVitales" maxlength="200" required class="form-control"
-                           placeholder="Ej. PA: 120/80, FC: 72 lpm, T°: 36.5°C, SpO2: 98%"
-                           required />
-                </div>
+                    <div class="civs-form-seccion">
+                        <div class="civs-form-seccion-cab">
+                            <h2 class="civs-form-seccion-titulo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>
+                                Signos vitales
+                            </h2>
+                        </div>
 
-                <div class="mb-3">
-                    <label class="form-label fw-semibold small">
-                        Notas clínicas / Síntomas <span class="text-danger">*</span>
-                    </label>
-                    <textarea name="ConsultaNotasClinicas" maxlength="1000" required class="form-control" rows="4"
-                              placeholder="Síntomas, evolución, hallazgos del examen físico..."
-                              required></textarea>
-                </div>
+                        <label for="ConsultaSignosVitales" class="form-label">
+                            Toma de signos<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input name="ConsultaSignosVitales" id="ConsultaSignosVitales"
+                               maxlength="200" required class="form-control"
+                               placeholder="Ej. PA 120/80 · FC 72 lpm · T° 36.5 °C · SpO₂ 98%" />
+                    </div>
 
-                <div class="mb-4">
-                    <label class="form-label fw-semibold small">
-                        Plan de tratamiento <span class="text-danger">*</span>
-                    </label>
-                    <textarea name="ConsultaPlanTratamiento" maxlength="1000" required class="form-control" rows="3"
-                              placeholder="Plan de tratamiento, indicaciones y recomendaciones..."
-                              required></textarea>
-                </div>
+                    <div class="civs-form-seccion">
+                        <div class="civs-form-seccion-cab">
+                            <h2 class="civs-form-seccion-titulo">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z" /></svg>
+                                Evolución
+                            </h2>
+                            <p class="civs-form-seccion-sub">
+                                Esto es lo que verá el médico la próxima vez que abra el expediente.
+                            </p>
+                        </div>
 
-                <div class="d-flex gap-2 justify-content-end">
-                    <button type="submit" class="btn btn-primary">
-                        Guardar y continuar →
-                    </button>
-                    <a asp-controller="Cita" asp-action="Index"
-                       class="btn btn-outline-secondary">Cancelar</a>
+                        <div class="mb-3">
+                            <label for="ConsultaNotasClinicas" class="form-label">
+                                Notas clínicas y síntomas<span class="civs-req" aria-hidden="true">*</span>
+                            </label>
+                            <textarea name="ConsultaNotasClinicas" id="ConsultaNotasClinicas"
+                                      maxlength="1000" required class="form-control" rows="5"
+                                      placeholder="Síntomas que refiere el paciente, evolución, hallazgos del examen físico..."></textarea>
+                        </div>
+
+                        <div>
+                            <label for="ConsultaPlanTratamiento" class="form-label">
+                                Plan de tratamiento<span class="civs-req" aria-hidden="true">*</span>
+                            </label>
+                            <textarea name="ConsultaPlanTratamiento" id="ConsultaPlanTratamiento"
+                                      maxlength="1000" required class="form-control" rows="4"
+                                      placeholder="Indicaciones, recomendaciones, seguimiento..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="civs-form-pie">
+                        <span class="civs-form-pie-nota">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                            Después de guardar podés agregar receta y órdenes de laboratorio.
+                        </span>
+                        <a asp-controller="Cita" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-primary btn-icono">
+                            Guardar y continuar
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>
+                        </button>
+                    </div>
+
                 </div>
             </div>
         </div>

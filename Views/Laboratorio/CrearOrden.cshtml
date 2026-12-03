@@ -1,179 +1,125 @@
 ﻿@model CIVS.Models.ViewModels.CrearOrdenExamenViewModel
 
 @{
-    ViewData["Title"] = "Crear orden de examen";
+    ViewData["Title"] = "Nueva orden de examen";
 }
 
 @if (TempData["Success"] != null)
 {
-    <div class="alert alert-success">@TempData["Success"]</div>
+    <div class="alert alert-success">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+        <div>@TempData["Success"]</div>
+    </div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div class="alert alert-danger">@TempData["Error"]</div>
+    <div class="alert alert-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+        <div>@TempData["Error"]</div>
+    </div>
 }
 
 @if (!ViewData.ModelState.IsValid)
 {
-    <div class="alert alert-danger mx-3 mt-3">
-        @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-        {
-            <div>@error.ErrorMessage</div>
-        }
+    <div class="alert alert-danger">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+        <div>
+            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+            {
+                <div>@error.ErrorMessage</div>
+            }
+        </div>
     </div>
 }
 
-<form asp-action="CrearOrden" asp-controller="Laboratorio" method="post" class="mt-3" id="formCrearOrden">
-    @Html.AntiForgeryToken()
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6l-5.5 9.5A2 2 0 005.2 21h13.6a2 2 0 001.7-3.5L15 8V2" /><path d="M9 2h6" /><path d="M7.5 13h9" /></svg>
+            </span>
+            Nueva orden de examen
+        </h1>
+        <p class="civs-page-sub">
+            La orden queda ligada a la consulta, así el resultado entra al expediente del paciente.
+        </p>
+    </div>
 
-    <input asp-for="ConsultaId" type="hidden" id="ConsultaId" />
-    <input asp-for="ExamenId" type="hidden" id="ExamenId" />
+    <div class="civs-acciones">
+        <a asp-controller="Laboratorio" asp-action="Index" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver al laboratorio
+        </a>
+    </div>
+</div>
 
-    <div class="bg-white border rounded-4 shadow-sm p-4">
+<div class="card">
+    <div class="card-body">
 
-        <!-- Encabezado -->
-        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-            <div>
-                <div class="d-flex align-items-center gap-2">
-                    <span class="badge rounded-pill"
-                          style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                        Laboratorio
-                    </span>
-                    <span class="text-muted small">Órdenes de Examen</span>
+        <form asp-action="CrearOrden" asp-controller="Laboratorio" method="post" id="formCrearOrden">
+            @Html.AntiForgeryToken()
+
+            <input asp-for="ConsultaId" type="hidden" id="ConsultaId" />
+            <input asp-for="ExamenId" type="hidden" id="ExamenId" />
+
+            <div class="civs-form-seccion">
+                <div class="civs-form-seccion-cab">
+                    <h2 class="civs-form-seccion-titulo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                        A quién y qué se le pide
+                    </h2>
+                    <p class="civs-form-seccion-sub">
+                        Escribí y elegí una de las sugerencias: la orden necesita una consulta real.
+                    </p>
                 </div>
 
-                <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                    Crear nueva orden de examen
-                </h2>
-            </div>
-        </div>
+                <div class="row g-3">
 
-        <hr class="my-3" />
+                    <div class="col-md-6 civs-autocomplete">
+                        <label for="buscarConsulta" class="form-label">
+                            Consulta del paciente<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input id="buscarConsulta" type="text" class="form-control" autocomplete="off"
+                               placeholder="Nombre del paciente, DPI o fecha..." />
+                        <div id="resultadosConsulta" class="autocomplete-box"></div>
+                        <span asp-validation-for="ConsultaId" class="text-danger small"></span>
+                    </div>
 
-        <!-- Datos de la orden -->
-        <div class="mb-4">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <h3 class="h6 fw-semibold mb-0">Datos de la orden</h3>
-                <span class="text-muted small">Campos obligatorios</span>
-            </div>
+                    <div class="col-md-6 civs-autocomplete">
+                        <label for="buscarExamen" class="form-label">
+                            Examen<span class="civs-req" aria-hidden="true">*</span>
+                        </label>
+                        <input id="buscarExamen" type="text" class="form-control" autocomplete="off"
+                               placeholder="Ej. Hemograma, Glucosa..." />
+                        <div id="resultadosExamen" class="autocomplete-box"></div>
+                        <span asp-validation-for="ExamenId" class="text-danger small"></span>
+                    </div>
 
-            <div class="row g-3">
-
-                <!-- Buscador de consulta -->
-                <div class="col-md-6 position-relative">
-                    <label class="form-label">Consulta (Paciente)</label>
-
-                    <input id="buscarConsulta"
-                           type="text"
-                           class="form-control"
-                           autocomplete="off"
-                           placeholder="Buscar por paciente, DPI o fecha..." />
-
-                    <div id="resultadosConsulta" class="autocomplete-box"></div>
-
-                    <span asp-validation-for="ConsultaId" class="text-danger small"></span>
-                    <div class="form-text">
-                        Escribí el nombre del paciente, DPI o fecha y seleccioná una coincidencia.
+                    <div class="col-12">
+                        <label asp-for="ResultadoTexto" class="form-label">Observaciones iniciales</label>
+                        <textarea asp-for="ResultadoTexto" class="form-control" rows="3"
+                                  placeholder="Ayuno requerido, indicaciones de la toma, urgencia..."></textarea>
+                        <span asp-validation-for="ResultadoTexto" class="text-danger small"></span>
+                        <div class="form-text">
+                            Opcional. Esto lo lee quien toma la muestra.
+                        </div>
                     </div>
                 </div>
-
-                <!-- Buscador de examen -->
-                <div class="col-md-6 position-relative">
-                    <label class="form-label">Tipo de examen</label>
-
-                    <input id="buscarExamen"
-                           type="text"
-                           class="form-control"
-                           autocomplete="off"
-                           placeholder="Buscar examen, ejemplo: Hemograma..." />
-
-                    <div id="resultadosExamen" class="autocomplete-box"></div>
-
-                    <span asp-validation-for="ExamenId" class="text-danger small"></span>
-                </div>
-
-                <!-- Observaciones -->
-                <div class="col-12">
-                    <label asp-for="ResultadoTexto" class="form-label">
-                        Observaciones iniciales
-                        <span class="text-muted fw-normal">(opcional)</span>
-                    </label>
-
-                    <textarea asp-for="ResultadoTexto"
-                              class="form-control"
-                              rows="3"
-                              placeholder="Indicaciones especiales, ayuno requerido, etc."></textarea>
-
-                    <span asp-validation-for="ResultadoTexto" class="text-danger small"></span>
-                </div>
             </div>
-        </div>
 
-        <!-- Estado inicial -->
-        <div class="alert alert-light border d-flex align-items-center gap-2 mb-4">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="#1e7e34" viewBox="0 0 16 16">
-                <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
-            </svg>
-            <span class="small">
-                La orden se creará con estado <strong>Solicitado</strong>. Podrás cambiar el estado desde el detalle de la orden.
-            </span>
-        </div>
+            <div class="civs-form-pie">
+                <span class="civs-form-pie-nota">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                    Se crea como <strong>Solicitada</strong>; el resultado se carga después, desde el detalle.
+                </span>
+                <a asp-controller="Laboratorio" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Crear orden</button>
+            </div>
+        </form>
 
-        <hr class="my-4" />
-
-        <!-- Botones -->
-        <div class="d-flex gap-2 justify-content-end">
-            <button type="submit" class="btn btn-primary">
-                Crear orden
-            </button>
-
-            <a asp-controller="Laboratorio" asp-action="Index" class="btn btn-outline-secondary">
-                Cancelar
-            </a>
-        </div>
     </div>
-</form>
-
-<style>
-    .autocomplete-box {
-        display: none;
-        position: absolute;
-        top: 100%;
-        left: 12px;
-        right: 12px;
-        z-index: 1050;
-        max-height: 260px;
-        overflow-y: auto;
-        background: #ffffff;
-        border: 1px solid #ced4da;
-        border-radius: .75rem;
-        box-shadow: 0 10px 24px rgba(0,0,0,.10);
-        margin-top: 4px;
-    }
-
-    .autocomplete-item {
-        padding: .65rem .85rem;
-        cursor: pointer;
-        border-bottom: 1px solid #f1f3f5;
-        font-size: .9rem;
-    }
-
-        .autocomplete-item:hover {
-            background: #e9f7ef;
-            color: #1e7e34;
-        }
-
-    .autocomplete-title {
-        font-weight: 600;
-    }
-
-    .autocomplete-empty {
-        padding: .75rem .85rem;
-        color: #6c757d;
-        font-size: .85rem;
-    }
-</style>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
@@ -187,7 +133,7 @@
                 .toString()
                 .toLowerCase()
                 .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[̀-ͯ]/g, '')
                 .trim();
         }
 
@@ -249,7 +195,7 @@
                 encontrados.forEach(item => {
                     const div = document.createElement('div');
                     div.className = 'autocomplete-item';
-                    div.innerHTML = `<div class="autocomplete-title">${escaparHtml(item.texto)}</div>`;
+                    div.innerHTML = `<span class="autocomplete-title">${escaparHtml(item.texto)}</span>`;
 
                     div.addEventListener('mousedown', function (e) {
                         e.preventDefault();
@@ -296,18 +242,17 @@
 
             if (!consultaId) {
                 e.preventDefault();
-                alert('Debés buscar y seleccionar una consulta válida.');
+                alert('Buscá y seleccioná una consulta de la lista.');
                 document.getElementById('buscarConsulta').focus();
                 return;
             }
 
             if (!examenId) {
                 e.preventDefault();
-                alert('Debés buscar y seleccionar un examen válido.');
+                alert('Buscá y seleccioná un examen de la lista.');
                 document.getElementById('buscarExamen').focus();
                 return;
             }
         });
-
     </script>
 }

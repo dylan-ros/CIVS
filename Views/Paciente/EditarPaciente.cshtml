@@ -18,7 +18,10 @@
     </div>
 
     <div class="civs-acciones">
-        
+        <a asp-controller="Paciente" asp-action="Index" class="btn btn-outline-secondary btn-icono">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
+            Volver a pacientes
+        </a>
     </div>
 </div>
 
@@ -72,20 +75,48 @@
             <span asp-validation-for="PacienteNacimiento" class="text-danger small"></span>
         </div>
 
+        @*
+            El estado civil tiene que estar en este formulario. El POST hace
+            paciente.PacienteEstadoCivil = datos.PacienteEstadoCivil, así que
+            si el campo no viaja, llega nulo y cada edición borraba en silencio
+            el estado civil que el paciente ya tenía registrado.
+
+            La última opción conserva cualquier valor que venga de un registro
+            viejo y no esté en la lista, para no perderlo al guardar.
+        *@
+        <div class="col-md-4">
+            <label asp-for="PacienteEstadoCivil" class="form-label">Estado civil</label>
+            <select asp-for="PacienteEstadoCivil" class="form-select">
+                <option value="">— Sin indicar —</option>
+                <option value="Soltero/a">Soltero/a</option>
+                <option value="Casado/a">Casado/a</option>
+                <option value="Unido/a">Unido/a</option>
+                <option value="Divorciado/a">Divorciado/a</option>
+                <option value="Viudo/a">Viudo/a</option>
+
+                @{
+                    var conocidos = new[] { "Soltero/a", "Casado/a", "Unido/a", "Divorciado/a", "Viudo/a" };
+                    var actual = Model.PacienteEstadoCivil?.Trim();
+                }
+                @if (!string.IsNullOrWhiteSpace(actual) && !conocidos.Contains(actual))
+                {
+                    <option value="@actual">@actual</option>
+                }
+            </select>
+            <span asp-validation-for="PacienteEstadoCivil" class="text-danger small"></span>
+        </div>
+
         <div class="col-12">
             <label asp-for="PacienteDireccion" class="form-label">Dirección</label>
             <textarea asp-for="PacienteDireccion" class="form-control" rows="3"></textarea>
             <span asp-validation-for="PacienteDireccion" class="text-danger small"></span>
         </div>
 
-        <div class="col-12 d-flex gap-2">
-            <button type="submit" class="btn btn-primary">
-                Guardar cambios
-            </button>
-
-            <a asp-action="Index" class="btn btn-outline-secondary">
-                Cancelar
-            </a>
+        <div class="col-12">
+            <div class="civs-form-pie">
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </div>
         </div>
     </form>
 </div>
