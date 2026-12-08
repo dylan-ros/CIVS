@@ -16,11 +16,15 @@ namespace CIVS.Controllers
 
         private readonly IRelojClinica _reloj;
 
+        private readonly IAuditoriaService _auditoria;
+
         public CitaController(AppDbContext context,
-            IRelojClinica reloj)
+            IRelojClinica reloj,
+            IAuditoriaService auditoria)
         {
             _context = context;
             _reloj = reloj;
+            _auditoria = auditoria;
         }
 
         // GET: /Cita
@@ -237,7 +241,7 @@ namespace CIVS.Controllers
                 return View(cita);
             }
 
-            _context.Citas.Add(new Cita
+            var nueva = new Cita
             {
                 PacienteId = cita.PacienteId,
                 MedicoId = cita.MedicoId,
@@ -246,7 +250,19 @@ namespace CIVS.Controllers
                 CitaMotivo = cita.CitaMotivo.Trim(),
                 EstadoCita = EstadoCita.programada,
                 CitaFechaCreada = ahora
-            });
+            };
+
+            _context.Citas.Add(nueva);
+            await _context.SaveChangesAsync();
+
+            // En dos guardados y no en uno: el id de la cita no existe hasta
+            // que se guarda, y sin él el registro no apunta a nada.
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Cita",
+                nueva.CitaId.ToString(),
+                $"Agendó {await DescribirCitaAsync(nueva.CitaId)}. " +
+                $"Motivo: {nueva.CitaMotivo}");
 
             await _context.SaveChangesAsync();
 
@@ -262,7 +278,15 @@ namespace CIVS.Controllers
             var cita = await _context.Citas.FindAsync(id);
             if (cita == null) return NotFound();
 
+            var anterior = cita.EstadoCita;
             cita.EstadoCita = estado;
+
+            _auditoria.Registrar(
+                AccionAuditoria.Actualizar,
+                "Cita",
+                cita.CitaId.ToString(),
+                $"Cambió de {anterior} a {estado} {await DescribirCitaAsync(cita.CitaId)}.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Estado de cita actualizado a: {estado}.";
@@ -307,6 +331,13 @@ namespace CIVS.Controllers
             cita.CitaMotivoCancelacion = motivoCancelacion.Trim();
             cita.CitaFechaCancelacion = HoraGuatemala();
 
+            _auditoria.Registrar(
+                AccionAuditoria.Eliminar,
+                "Cita",
+                cita.CitaId.ToString(),
+                $"Canceló {await DescribirCitaAsync(cita.CitaId)}. " +
+                $"Motivo: {cita.CitaMotivoCancelacion}");
+
             await _context.SaveChangesAsync();
 
             return Json(new
@@ -321,6 +352,30 @@ namespace CIVS.Controllers
         // La hora ahora la provee IRelojClinica: antes este helper estaba
         // duplicado en tres controladores.
         private DateTime HoraGuatemala() => _reloj.Ahora;
+
+        /// <summary>
+        /// Describe una cita para la bitácora. Con nombres y no solo con el id:
+        /// un registro que dice "cita 44" no le sirve a nadie que lea el
+        /// historial meses después.
+        /// </summary>
+        private async Task<string> DescribirCitaAsync(int citaId)
+        {
+            var datos = await _context.Citas
+                .AsNoTracking()
+                .Where(c => c.CitaId == citaId)
+                .Select(c => new
+                {
+                    Paciente = c.Paciente!.PacienteNombres + " " + c.Paciente.PacienteApellido,
+                    Medico = c.Medico!.MedicoNombres + " " + c.Medico.MedicoApellidos,
+                    c.CitaFechaInicio
+                })
+                .FirstOrDefaultAsync();
+
+            return datos == null
+                ? $"la cita {citaId}"
+                : $"la cita de {datos.Paciente} con Dr. {datos.Medico} " +
+                  $"del {datos.CitaFechaInicio:dd/MM/yyyy HH:mm}";
+        }
 
         private async Task CargarCombos(int? pacienteId = null, int? medicoId = null)
         {

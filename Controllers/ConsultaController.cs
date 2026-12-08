@@ -22,6 +22,7 @@ namespace CIVS.Controllers
         private readonly IFacturacionService _facturacion;
 
         private readonly IFelService _felService;
+        private readonly IAuditoriaService _auditoria;
         private readonly ILogger<ConsultaController> _logger;
 
         public ConsultaController(
@@ -31,6 +32,7 @@ namespace CIVS.Controllers
             IRelojClinica reloj,
             IFacturacionService facturacion,
             IFelService felService,
+            IAuditoriaService auditoria,
             ILogger<ConsultaController> logger)
         {
             _context = context;
@@ -39,6 +41,7 @@ namespace CIVS.Controllers
             _reloj = reloj;
             _facturacion = facturacion;
             _felService = felService;
+            _auditoria = auditoria;
             _logger = logger;
         }
 
@@ -87,6 +90,21 @@ namespace CIVS.Controllers
         // La hora ahora la provee IRelojClinica: antes este helper estaba
         // duplicado en tres controladores.
         private DateTime HoraGuatemala() => _reloj.Ahora;
+
+        /// <summary>
+        /// Nombre del paciente de una cita, para que la bitácora diga a quién
+        /// se atendió y no solo un número de consulta.
+        /// </summary>
+        private async Task<string> DescribirPacienteDeCitaAsync(int citaId)
+        {
+            var nombre = await _context.Citas
+                .AsNoTracking()
+                .Where(c => c.CitaId == citaId)
+                .Select(c => c.Paciente!.PacienteNombres + " " + c.Paciente.PacienteApellido)
+                .FirstOrDefaultAsync();
+
+            return string.IsNullOrWhiteSpace(nombre) ? $"la cita {citaId}" : nombre;
+        }
 
         // ── GET: /Consulta/IniciarConsulta?citaId=5 ──────────────────────────
         [Authorize(Roles = RolesSistema.AdministradorOMedico)]
@@ -222,6 +240,15 @@ namespace CIVS.Controllers
             cita.EstadoCita = EstadoCita.atendida;
 
             _context.Consultas.Add(consulta);
+            await _context.SaveChangesAsync();
+
+            // Dos guardados: el id de la consulta no existe hasta el primero.
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Consulta",
+                consulta.ConsultaId.ToString(),
+                $"Inició la consulta de {await DescribirPacienteDeCitaAsync(CitaId)}.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Consulta iniciada.";
@@ -372,6 +399,19 @@ namespace CIVS.Controllers
                 EsPrincipal = modelo.EsPrincipal
             });
 
+            var diagnostico = await _context.Diagnosticos
+                .AsNoTracking()
+                .Where(d => d.DiagnosticoId == modelo.DiagnosticoId)
+                .Select(d => d.DiagnosticoCodigo + " " + d.DiagnosticoNombre)
+                .FirstOrDefaultAsync();
+
+            _auditoria.Registrar(
+                AccionAuditoria.Actualizar,
+                "Consulta",
+                modelo.ConsultaId.ToString(),
+                $"Agregó el diagnóstico {diagnostico ?? modelo.DiagnosticoId.ToString()}" +
+                (modelo.EsPrincipal ? " como principal." : "."));
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Diagnóstico agregado.";
@@ -390,7 +430,20 @@ namespace CIVS.Controllers
 
             if (cd != null)
             {
+                var quitado = await _context.Diagnosticos
+                    .AsNoTracking()
+                    .Where(d => d.DiagnosticoId == cd.DiagnosticoId)
+                    .Select(d => d.DiagnosticoCodigo + " " + d.DiagnosticoNombre)
+                    .FirstOrDefaultAsync();
+
                 _context.ConsultaDiagnosticos.Remove(cd);
+
+                _auditoria.Registrar(
+                    AccionAuditoria.Actualizar,
+                    "Consulta",
+                    consultaId.ToString(),
+                    $"Quitó el diagnóstico {quitado ?? cd.DiagnosticoId.ToString()}.");
+
                 await _context.SaveChangesAsync();
             }
 
@@ -475,6 +528,14 @@ namespace CIVS.Controllers
 
             // Un solo guardado: receta y detalles entran juntos o no entra nada.
             _context.Recetas.Add(receta);
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Receta",
+                null,
+                $"Generó una receta de {receta.RecetaDetalles.Count} medicamento(s) " +
+                $"en la consulta {modelo.ConsultaId}.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Receta generada exitosamente.";
@@ -516,6 +577,19 @@ namespace CIVS.Controllers
                 OrdenEstado = EstadoOrdenExamen.Solicitado,
                 ResultadoTexto = modelo.Observaciones?.Trim()
             });
+
+            var examen = await _context.Examenes
+                .AsNoTracking()
+                .Where(e => e.ExamenId == modelo.ExamenId)
+                .Select(e => e.ExamenNombre)
+                .FirstOrDefaultAsync();
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "OrdenExamen",
+                null,
+                $"Pidió el examen {examen ?? modelo.ExamenId.ToString()} " +
+                $"en la consulta {modelo.ConsultaId}.");
 
             await _context.SaveChangesAsync();
 
@@ -592,6 +666,13 @@ namespace CIVS.Controllers
                 CitaFechaCreada = ahora
             });
 
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Cita",
+                null,
+                $"Agendó una cita de seguimiento para el " +
+                $"{FechaInicio:dd/MM/yyyy HH:mm}, desde la consulta {ConsultaId}.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Cita de seguimiento agendada exitosamente.";
@@ -611,6 +692,19 @@ namespace CIVS.Controllers
 
             if (resultado.Estado == ResultadoFacturaEstado.ConsultaNoEncontrada)
                 return NotFound();
+
+            // Solo cuando de verdad se creó la factura. Si la consulta ya tenía
+            // una, no pasó nada que registrar.
+            if (resultado.Estado == ResultadoFacturaEstado.Creada)
+            {
+                _auditoria.Registrar(
+                    AccionAuditoria.Crear,
+                    "Factura",
+                    resultado.FacturaId?.ToString(),
+                    $"Cerró la consulta {ConsultaId} y generó su factura pendiente de cobro.");
+
+                await _context.SaveChangesAsync();
+            }
 
             TempData["Success"] = resultado.Mensaje;
 
