@@ -1,5 +1,7 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Services.Interfaces;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -7,14 +9,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CIVS.Controllers
 {
-    [Authorize(Roles = "Administrador,Recepcionista")]
+    [Authorize(Roles = RolesSistema.AdministradorRecepcion)]
     public class MedicoController : Controller
     {
         private readonly AppDbContext _context;
 
-        public MedicoController(AppDbContext context)
+        private readonly IRelojClinica _reloj;
+
+        public MedicoController(AppDbContext context,
+            IRelojClinica reloj)
         {
             _context = context;
+            _reloj = reloj;
         }
 
         // ── GET: /Medico ─────────────────────────────────────────────────────
@@ -60,17 +66,23 @@ namespace CIVS.Controllers
         // ── POST: /Medico/CrearMedico ────────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearMedico(Medico medico)
+        public async Task<IActionResult> CrearMedico(CrearMedicoViewModel medico)
         {
-            medico.MedicoEstado = true;
-            medico.MedicoFechaRegistro = DateTime.UtcNow;
+            var colegiado = medico.MedicoColegiado?.Trim() ?? string.Empty;
 
-            bool colegiadoExiste = await _context.Medicos
-                .AnyAsync(m => m.MedicoColegiado == medico.MedicoColegiado);
-
-            if (colegiadoExiste)
+            if (await _context.Medicos.AnyAsync(m => m.MedicoColegiado == colegiado))
+            {
                 ModelState.AddModelError(nameof(medico.MedicoColegiado),
                     "Ya existe un médico registrado con ese número de colegiado.");
+            }
+
+            if (medico.EspecialidadId > 0 &&
+                !await _context.Especialidades.AnyAsync(e =>
+                    e.EspecialidadId == medico.EspecialidadId && e.EspecialidadEstado))
+            {
+                ModelState.AddModelError(nameof(medico.EspecialidadId),
+                    "La especialidad seleccionada no existe o está inactiva.");
+            }
 
             if (!ModelState.IsValid)
             {
@@ -80,10 +92,21 @@ namespace CIVS.Controllers
 
             try
             {
-                _context.Medicos.Add(medico);
-                int filas = await _context.SaveChangesAsync();
+                _context.Medicos.Add(new Medico
+                {
+                    EspecialidadId = medico.EspecialidadId,
+                    MedicoNombres = medico.MedicoNombres.Trim(),
+                    MedicoApellidos = medico.MedicoApellidos.Trim(),
+                    MedicoColegiado = colegiado,
+                    MedicoTelefono = medico.MedicoTelefono.Trim(),
+                    MedicoEmail = medico.MedicoEmail?.Trim(),
+                    MedicoEstado = true,
+                    MedicoFechaRegistro = _reloj.Ahora
+                });
 
-                TempData["Success"] = $"Médico {medico.MedicoNombres} {medico.MedicoApellidos} registrado exitosamente. Filas afectadas: {filas}";
+                await _context.SaveChangesAsync();
+
+                TempData["Success"] = $"Médico {medico.MedicoNombres} {medico.MedicoApellidos} registrado exitosamente.";
                 return RedirectToAction(nameof(CrearMedico));
             }
             catch (Exception ex)

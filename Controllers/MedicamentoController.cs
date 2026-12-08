@@ -1,6 +1,8 @@
 ﻿
 using CIVS.Data;
 using CIVS.Models;
+using CIVS.Services.Interfaces;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CIVS.Controllers
 {
-    [Authorize(Roles = "Administrador,Recepcionista,Cajero,Laboratorista")]
+    [Authorize(Roles = RolesSistema.EquipoFarmacia)]
     // Se crea el controllador que hereda de la clase Controller de ASP.NET
     public class MedicamentoController : Controller
     {
@@ -16,33 +18,40 @@ namespace CIVS.Controllers
         private readonly AppDbContext _context;
 
         //Crea el constructor de la clase y toma como parametro AppDbContext significa que ASP.NET Core le está enviando el contexto de base de datos
-        public MedicamentoController(AppDbContext context)
+        private readonly IAuditoriaService _auditoria;
+
+        private readonly IRelojClinica _reloj;
+
+        public MedicamentoController(AppDbContext context,
+            IAuditoriaService auditoria,
+            IRelojClinica reloj)
         {
             _context = context;
+            _auditoria = auditoria;
+            _reloj = reloj;
         }
 
         //GET: /Medicamento --> Trae los medicamentos de la dB
         // Clase que trabaja de forma asincronica (async) y que devolverá una respuesta MVC (TASK<IActionResult>)
-        public async Task<IActionResult> Index(string? q)
+        public async Task<IActionResult> Index(string? q, int pagina = 1)
         {
-            var query = _context.Medicamentos.AsQueryable(); //Aqui guarda la representacion de la tabla medicamentos
-            if(!string.IsNullOrWhiteSpace(q))
+            var query = _context.Medicamentos.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(q))
             {
                 q = q.Trim();
+
                 query = query.Where(m =>
-                m.MedicamentoNombre.Contains(q) ||
-                (m.MedicamentoPresentacion != null && m.MedicamentoPresentacion.Contains(q)) ||
-                (m.MedicamentoConcentracion != null && m.MedicamentoConcentracion.Contains(q)) ||
-                (m.MedicamentoUnidad != null && m.MedicamentoUnidad.Contains(q))
-                );
+                    m.MedicamentoNombre.Contains(q) ||
+                    (m.MedicamentoPresentacion != null && m.MedicamentoPresentacion.Contains(q)) ||
+                    (m.MedicamentoConcentracion != null && m.MedicamentoConcentracion.Contains(q)) ||
+                    (m.MedicamentoUnidad != null && m.MedicamentoUnidad.Contains(q)));
             }
 
-            // Variable que espera a que la consulta termine, en orden descendente y convierte el resultado en una lista y lo hace de forma asíncrona.
-            var medicamentos = await query 
-                .OrderByDescending(m => m.MedicamentoFechaRegistro)
-                .ToListAsync();
+            var medicamentos = await PaginaDe<Medicamento>.CrearAsync(
+                query.OrderByDescending(m => m.MedicamentoFechaRegistro),
+                pagina);
 
-            // Aquí guardas el valor de búsqueda y se envia ese valor a la vista.
             ViewBag.Q = q;
             return View(medicamentos);
         }
@@ -56,27 +65,41 @@ namespace CIVS.Controllers
         //POST: /Medicamento/CrearMedicamentoInsumo
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearMedicamentoInsumo(Medicamento medicamento)
+        public async Task<IActionResult> CrearMedicamentoInsumo(MedicamentoViewModel medicamento)
         {
+            var nombre = medicamento.MedicamentoNombre?.Trim() ?? string.Empty;
+
             bool nombreExiste = await _context.Medicamentos
-                .AnyAsync(m => m.MedicamentoNombre == medicamento.MedicamentoNombre);
+                .AnyAsync(m => m.MedicamentoNombre == nombre);
 
             if (nombreExiste)
                 ModelState.AddModelError(nameof(medicamento.MedicamentoNombre),
                     "Ya existe un medicamento o insumo registrado con ese nombre");
 
-            if(!ModelState.IsValid) 
+            if (!ModelState.IsValid)
                 return View(medicamento);
 
-            medicamento.MedicamentoEstado = true;
-            medicamento.MedicamentoFechaRegistro = DateTime.UtcNow;
+            _context.Medicamentos.Add(new Medicamento
+            {
+                MedicamentoNombre = nombre,
+                MedicamentoPresentacion = medicamento.MedicamentoPresentacion?.Trim(),
+                MedicamentoConcentracion = medicamento.MedicamentoConcentracion?.Trim(),
+                MedicamentoUnidad = medicamento.MedicamentoUnidad?.Trim(),
+                MedicamentoPrecio = medicamento.MedicamentoPrecio,
+                MedicamentoEstado = true,
+                MedicamentoFechaRegistro = _reloj.Ahora
+            });
 
-            _context.Medicamentos.Add(medicamento);
+            _auditoria.Registrar(
+                "CREATE",
+                "Medicamento",
+                null,
+                $"Registró el medicamento/insumo: {nombre}.");
+
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = $"{medicamento.MedicamentoNombre} registrado exitosamente.";
+            TempData["Success"] = $"{nombre} registrado exitosamente.";
             return RedirectToAction(nameof(CrearMedicamentoInsumo));
-
         }
 
 
@@ -88,29 +111,51 @@ namespace CIVS.Controllers
             if (medicamento == null)
                 return NotFound();
 
-            return View(medicamento); // Views/TuControlador/EditarMedicamentoInsumo.cshtml
+            return View(new MedicamentoViewModel
+            {
+                MedicamentoId = medicamento.MedicamentoId,
+                MedicamentoNombre = medicamento.MedicamentoNombre,
+                MedicamentoPresentacion = medicamento.MedicamentoPresentacion,
+                MedicamentoConcentracion = medicamento.MedicamentoConcentracion,
+                MedicamentoUnidad = medicamento.MedicamentoUnidad,
+                MedicamentoPrecio = medicamento.MedicamentoPrecio,
+                MedicamentoEstado = medicamento.MedicamentoEstado,
+                MedicamentoFechaRegistro = medicamento.MedicamentoFechaRegistro
+            });
         }
 
         // POST: EditarMedicamentoInsumo/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditarMedicamentoInsumo(int id, Medicamento datos)
+        public async Task<IActionResult> EditarMedicamentoInsumo(int id, MedicamentoViewModel datos)
         {
             var medicamento = await _context.Medicamentos.FindAsync(id);
 
             if (medicamento == null)
                 return NotFound();
 
-            if (!ModelState.IsValid)
-                return View(datos);
+            var nombre = datos.MedicamentoNombre?.Trim() ?? string.Empty;
 
-            medicamento.MedicamentoNombre = datos.MedicamentoNombre;
-            medicamento.MedicamentoPresentacion = datos.MedicamentoPresentacion;
-            medicamento.MedicamentoConcentracion = datos.MedicamentoConcentracion;
-            medicamento.MedicamentoUnidad = datos.MedicamentoUnidad;
+            if (await _context.Medicamentos.AnyAsync(m =>
+                    m.MedicamentoNombre == nombre && m.MedicamentoId != id))
+            {
+                ModelState.AddModelError(nameof(datos.MedicamentoNombre),
+                    "Ya existe otro medicamento o insumo con ese nombre.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                datos.MedicamentoId = id;
+                return View(datos);
+            }
+
+            medicamento.MedicamentoNombre = nombre;
+            medicamento.MedicamentoPresentacion = datos.MedicamentoPresentacion?.Trim();
+            medicamento.MedicamentoConcentracion = datos.MedicamentoConcentracion?.Trim();
+            medicamento.MedicamentoUnidad = datos.MedicamentoUnidad?.Trim();
             medicamento.MedicamentoPrecio = datos.MedicamentoPrecio;
 
-            await RegistrarAuditoriaAsync(
+            _auditoria.Registrar(
                 "UPDATE",
                 "Medicamento",
                 medicamento.MedicamentoId.ToString(),
@@ -138,7 +183,7 @@ namespace CIVS.Controllers
             string accion = medicamento.MedicamentoEstado ? "ACTIVATE" : "DEACTIVATE";
             string estadoTexto = medicamento.MedicamentoEstado ? "activó" : "desactivó";
 
-            await RegistrarAuditoriaAsync(
+            _auditoria.Registrar(
                 accion,
                 "Medicamento",
                 medicamento.MedicamentoId.ToString(),
@@ -152,43 +197,6 @@ namespace CIVS.Controllers
                 : "Medicamento desactivado exitosamente.";
 
             return RedirectToAction(nameof(Index), new { q = medicamento.MedicamentoNombre });
-        }
-
-        // ── Helpers de auditoría ────────────────────────────────────────────────
-        private async Task RegistrarAuditoriaAsync(string accion, string entidad, string entidadId, string descripcion)
-        {
-            var usuarioId = await ObtenerUsuarioActualIdAsync();
-
-            _context.Auditorias.Add(new Auditoria
-            {
-                UsuarioId = usuarioId,
-                AuditoriaAccion = accion,
-                AuditoriaEntidad = entidad,
-                AuditoriaEntidadId = entidadId,
-                AuditoriaDescripcion = descripcion,
-                AuditoriaFecha = DateTime.Now
-            });
-        }
-        
-        private async Task<int?> ObtenerUsuarioActualIdAsync()
-        {
-            var username = User.Identity?.Name;
-
-            if (string.IsNullOrWhiteSpace(username))
-            {
-                username =
-                    User.FindFirst(ClaimTypes.Name)?.Value ??
-                    User.FindFirst(ClaimTypes.Email)?.Value ??
-                    User.FindFirst("UsuarioUsername")?.Value;
-            }
-
-            if (string.IsNullOrWhiteSpace(username))
-                return null;
-
-            return await _context.Usuarios
-                .Where(u => u.UsuarioUsername == username || u.UsuarioEmail == username)
-                .Select(u => (int?)u.UsuarioId)
-                .FirstOrDefaultAsync();
         }
 
     }

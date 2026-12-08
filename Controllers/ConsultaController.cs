@@ -1,9 +1,12 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using CIVS.Services.Fel;
+using CIVS.Services.Interfaces;
 
 namespace CIVS.Controllers
 {
@@ -11,37 +14,100 @@ namespace CIVS.Controllers
     public class ConsultaController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly ICobroService _cobroService;
+        private readonly IFolioService _folioService;
 
-        public ConsultaController(AppDbContext context)
+        private readonly IRelojClinica _reloj;
+
+        private readonly IFacturacionService _facturacion;
+
+        private readonly IFelService _felService;
+        private readonly IAuditoriaService _auditoria;
+        private readonly ILogger<ConsultaController> _logger;
+
+        public ConsultaController(
+            AppDbContext context,
+            ICobroService cobroService,
+            IFolioService folioService,
+            IRelojClinica reloj,
+            IFacturacionService facturacion,
+            IFelService felService,
+            IAuditoriaService auditoria,
+            ILogger<ConsultaController> logger)
         {
             _context = context;
+            _cobroService = cobroService;
+            _folioService = folioService;
+            _reloj = reloj;
+            _facturacion = facturacion;
+            _felService = felService;
+            _auditoria = auditoria;
+            _logger = logger;
+        }
+
+        /// <summary>
+        /// Emite el DTE de una factura ya cobrada. Se llama fuera de la
+        /// transaccion del cobro: una falla del certificador no puede dejar el
+        /// dinero sin registrar, y una factura sin DTE se puede reintentar desde
+        /// Corte de Caja.
+        /// </summary>
+        private async Task<ResultadoFel> EmitirDteAsync(int facturaId)
+        {
+            if (!_felService.Habilitado)
+                return new ResultadoFel(ResultadoFelEstado.Deshabilitado, string.Empty);
+
+            try
+            {
+                return await _felService.CertificarFacturaAsync(facturaId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Fallo inesperado al emitir el DTE de la factura {FacturaId}.", facturaId);
+
+                return new ResultadoFel(
+                    ResultadoFelEstado.Pendiente,
+                    "La factura quedo pendiente de autorizar ante la SAT. " +
+                    "Reintente desde Corte de Caja.");
+            }
+        }
+
+        /// <summary>
+        /// Junta los errores de validación en un solo mensaje. Estas acciones no
+        /// tienen vista propia: vuelven al detalle de la consulta, así que el
+        /// error viaja por TempData.
+        /// </summary>
+        private string ErroresDeValidacion()
+        {
+            return string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m)));
         }
 
         // ── Hora local Guatemala ─────────────────────────────────────────────
         // Importante para Azure: evita comparar citas contra UTC.
-        private static DateTime HoraGuatemala()
+        // La hora ahora la provee IRelojClinica: antes este helper estaba
+        // duplicado en tres controladores.
+        private DateTime HoraGuatemala() => _reloj.Ahora;
+
+        /// <summary>
+        /// Nombre del paciente de una cita, para que la bitácora diga a quién
+        /// se atendió y no solo un número de consulta.
+        /// </summary>
+        private async Task<string> DescribirPacienteDeCitaAsync(int citaId)
         {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona);
-            }
-            catch
-            {
-                try
-                {
-                    var zona = TimeZoneInfo.FindSystemTimeZoneById("America/Guatemala");
-                    return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona);
-                }
-                catch
-                {
-                    return DateTime.UtcNow.AddHours(-6);
-                }
-            }
+            var nombre = await _context.Citas
+                .AsNoTracking()
+                .Where(c => c.CitaId == citaId)
+                .Select(c => c.Paciente!.PacienteNombres + " " + c.Paciente.PacienteApellido)
+                .FirstOrDefaultAsync();
+
+            return string.IsNullOrWhiteSpace(nombre) ? $"la cita {citaId}" : nombre;
         }
 
         // ── GET: /Consulta/IniciarConsulta?citaId=5 ──────────────────────────
-        [Authorize(Roles = "Administrador,Medico")]
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
         public async Task<IActionResult> IniciarConsulta(int citaId)
         {
             var cita = await _context.Citas
@@ -76,7 +142,7 @@ namespace CIVS.Controllers
 
             // Validar horario: solo el médico debe respetar ventana de atención.
             // Administrador puede entrar para soporte/corrección.
-            if (User.IsInRole("Medico") && !User.IsInRole("Administrador"))
+            if (User.IsInRole(RolesSistema.Medico) && !User.IsInRole(RolesSistema.Administrador))
             {
                 var ahora = HoraGuatemala();
                 var margenAntes = cita.CitaFechaInicio.AddMinutes(-10);
@@ -126,13 +192,11 @@ namespace CIVS.Controllers
         // ── POST: /Consulta/IniciarConsulta ───────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
-        public async Task<IActionResult> IniciarConsulta(
-            int CitaId,
-            string? ConsultaSignosVitales,
-            string? ConsultaNotasClinicas,
-            string? ConsultaPlanTratamiento)
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
+        public async Task<IActionResult> IniciarConsulta(IniciarConsultaViewModel modelo)
         {
+            var CitaId = modelo.CitaId;
+
             var cita = await _context.Citas
                 .FirstOrDefaultAsync(c => c.CitaId == CitaId);
 
@@ -153,14 +217,22 @@ namespace CIVS.Controllers
                 return RedirectToAction(nameof(Detalle), new { id = consultaExistente.ConsultaId });
             }
 
+            // La validación va después de los chequeos de la cita para no perder
+            // el contexto: si la cita ya no admite consulta, eso manda.
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(IniciarConsulta), new { citaId = CitaId });
+            }
+
             var ahora = HoraGuatemala();
 
             var consulta = new Consulta
             {
                 CitaId = CitaId,
-                ConsultaSignosVitales = ConsultaSignosVitales,
-                ConsultaNotasClinicas = ConsultaNotasClinicas,
-                ConsultaPlanTratamiento = ConsultaPlanTratamiento,
+                ConsultaSignosVitales = modelo.ConsultaSignosVitales.Trim(),
+                ConsultaNotasClinicas = modelo.ConsultaNotasClinicas.Trim(),
+                ConsultaPlanTratamiento = modelo.ConsultaPlanTratamiento.Trim(),
                 ConsultaEstado = true,
                 ConsultaFechaRegistro = ahora
             };
@@ -170,12 +242,21 @@ namespace CIVS.Controllers
             _context.Consultas.Add(consulta);
             await _context.SaveChangesAsync();
 
+            // Dos guardados: el id de la consulta no existe hasta el primero.
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Consulta",
+                consulta.ConsultaId.ToString(),
+                $"Inició la consulta de {await DescribirPacienteDeCitaAsync(CitaId)}.");
+
+            await _context.SaveChangesAsync();
+
             TempData["Success"] = "Consulta iniciada.";
             return RedirectToAction(nameof(Detalle), new { id = consulta.ConsultaId });
         }
 
         // ── GET: /Consulta/Detalle/5 ──────────────────────────────────────────
-        [Authorize(Roles = "Administrador,Medico,Laboratorista")]
+        [Authorize(Roles = RolesSistema.EquipoClinico)]
         public async Task<IActionResult> Detalle(int id)
         {
             var consulta = await _context.Consultas
@@ -275,38 +356,72 @@ namespace CIVS.Controllers
         // ── POST: /Consulta/AgregarDiagnostico ───────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
-        public async Task<IActionResult> AgregarDiagnostico(
-            int ConsultaId,
-            int DiagnosticoId,
-            bool EsPrincipal)
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
+        public async Task<IActionResult> AgregarDiagnostico(AgregarDiagnosticoViewModel modelo)
         {
-            var consultaExiste = await _context.Consultas.AnyAsync(c => c.ConsultaId == ConsultaId);
+            var consultaExiste = await _context.Consultas
+                .AnyAsync(c => c.ConsultaId == modelo.ConsultaId);
+
             if (!consultaExiste)
                 return NotFound();
 
-            bool existe = await _context.ConsultaDiagnosticos
-                .AnyAsync(cd => cd.ConsultaId == ConsultaId && cd.DiagnosticoId == DiagnosticoId);
-
-            if (!existe)
+            if (!ModelState.IsValid)
             {
-                _context.ConsultaDiagnosticos.Add(new ConsultaDiagnostico
-                {
-                    ConsultaId = ConsultaId,
-                    DiagnosticoId = DiagnosticoId,
-                    EsPrincipal = EsPrincipal
-                });
-
-                await _context.SaveChangesAsync();
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
             }
 
-            return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+            // El diagnóstico se valida contra el catálogo: si no existe, el INSERT
+            // fallaría por clave foránea con un error de SQL sin explicación.
+            var diagnosticoExiste = await _context.Diagnosticos
+                .AnyAsync(d => d.DiagnosticoId == modelo.DiagnosticoId);
+
+            if (!diagnosticoExiste)
+            {
+                TempData["Error"] = "El diagnóstico seleccionado no existe.";
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
+            }
+
+            bool yaEstaba = await _context.ConsultaDiagnosticos
+                .AnyAsync(cd => cd.ConsultaId == modelo.ConsultaId
+                             && cd.DiagnosticoId == modelo.DiagnosticoId);
+
+            if (yaEstaba)
+            {
+                TempData["Error"] = "Ese diagnóstico ya está registrado en la consulta.";
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
+            }
+
+            _context.ConsultaDiagnosticos.Add(new ConsultaDiagnostico
+            {
+                ConsultaId = modelo.ConsultaId,
+                DiagnosticoId = modelo.DiagnosticoId,
+                EsPrincipal = modelo.EsPrincipal
+            });
+
+            var diagnostico = await _context.Diagnosticos
+                .AsNoTracking()
+                .Where(d => d.DiagnosticoId == modelo.DiagnosticoId)
+                .Select(d => d.DiagnosticoCodigo + " " + d.DiagnosticoNombre)
+                .FirstOrDefaultAsync();
+
+            _auditoria.Registrar(
+                AccionAuditoria.Actualizar,
+                "Consulta",
+                modelo.ConsultaId.ToString(),
+                $"Agregó el diagnóstico {diagnostico ?? modelo.DiagnosticoId.ToString()}" +
+                (modelo.EsPrincipal ? " como principal." : "."));
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Diagnóstico agregado.";
+            return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
         }
 
         // ── POST: /Consulta/EliminarDiagnostico ──────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
         public async Task<IActionResult> EliminarDiagnostico(
             int consultaDiagnosticoId,
             int consultaId)
@@ -315,7 +430,20 @@ namespace CIVS.Controllers
 
             if (cd != null)
             {
+                var quitado = await _context.Diagnosticos
+                    .AsNoTracking()
+                    .Where(d => d.DiagnosticoId == cd.DiagnosticoId)
+                    .Select(d => d.DiagnosticoCodigo + " " + d.DiagnosticoNombre)
+                    .FirstOrDefaultAsync();
+
                 _context.ConsultaDiagnosticos.Remove(cd);
+
+                _auditoria.Registrar(
+                    AccionAuditoria.Actualizar,
+                    "Consulta",
+                    consultaId.ToString(),
+                    $"Quitó el diagnóstico {quitado ?? cd.DiagnosticoId.ToString()}.");
+
                 await _context.SaveChangesAsync();
             }
 
@@ -325,110 +453,181 @@ namespace CIVS.Controllers
         // ── POST: /Consulta/GenerarReceta ─────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
-        public async Task<IActionResult> GenerarReceta(
-            int ConsultaId,
-            string? RecetaObservaciones,
-            List<int> MedicamentoId,
-            List<string?> Dosis,
-            List<string?> Frecuencia,
-            List<string?> Duracion,
-            List<string?> Indicaciones)
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
+        public async Task<IActionResult> GenerarReceta(GenerarRecetaViewModel modelo)
         {
-            var consultaExiste = await _context.Consultas.AnyAsync(c => c.ConsultaId == ConsultaId);
+            var consultaExiste = await _context.Consultas
+                .AnyAsync(c => c.ConsultaId == modelo.ConsultaId);
+
             if (!consultaExiste)
                 return NotFound();
 
-            var medicamentosValidos = MedicamentoId?
-                .Where(id => id > 0)
-                .ToList() ?? new List<int>();
+            // Las filas sin medicamento se descartan junto con sus errores.
+            for (int i = 0; i < modelo.Medicamentos.Count; i++)
+            {
+                if (!modelo.Medicamentos[i].EstaVacia)
+                    continue;
 
-            if (!medicamentosValidos.Any())
+                foreach (var clave in ModelState.Keys
+                             .Where(k => k.StartsWith($"Medicamentos[{i}]", StringComparison.Ordinal))
+                             .ToList())
+                {
+                    ModelState.Remove(clave);
+                }
+            }
+
+            var lineas = modelo.MedicamentosConDatos.ToList();
+
+            if (!lineas.Any())
             {
                 TempData["Error"] = "Debe agregar al menos un medicamento.";
-                return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
+            }
+
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
+            }
+
+            // Todos los medicamentos recetados tienen que existir y estar activos.
+            var idsRecetados = lineas.Select(l => l.MedicamentoId).Distinct().ToList();
+
+            var idsValidos = await _context.Medicamentos
+                .Where(m => idsRecetados.Contains(m.MedicamentoId) && m.MedicamentoEstado)
+                .Select(m => m.MedicamentoId)
+                .ToListAsync();
+
+            if (idsValidos.Count != idsRecetados.Count)
+            {
+                TempData["Error"] = "Uno o más medicamentos seleccionados no existen o están inactivos.";
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
             }
 
             var receta = new Receta
             {
-                ConsultaId = ConsultaId,
-                RecetaObservaciones = RecetaObservaciones,
+                ConsultaId = modelo.ConsultaId,
+                RecetaObservaciones = modelo.RecetaObservaciones?.Trim(),
                 RecetaFechaEmision = HoraGuatemala(),
                 RecetaEstado = true
             };
 
-            _context.Recetas.Add(receta);
-            await _context.SaveChangesAsync();
-
-            for (int i = 0; i < medicamentosValidos.Count; i++)
+            // Cada línea conserva SU dosis: al venir como objeto, la posología no
+            // puede desplazarse de un medicamento a otro.
+            foreach (var linea in lineas)
             {
-                _context.RecetaDetalles.Add(new RecetaDetalle
+                receta.RecetaDetalles.Add(new RecetaDetalle
                 {
-                    RecetaId = receta.RecetaId,
-                    MedicamentoId = medicamentosValidos[i],
-                    Dosis = i < Dosis.Count ? Dosis[i] : null,
-                    Frecuencia = i < Frecuencia.Count ? Frecuencia[i] : null,
-                    Duracion = i < Duracion.Count ? Duracion[i] : null,
-                    Indicaciones = i < Indicaciones.Count ? Indicaciones[i] : null
+                    MedicamentoId = linea.MedicamentoId,
+                    Dosis = linea.Dosis?.Trim(),
+                    Frecuencia = linea.Frecuencia?.Trim(),
+                    Duracion = linea.Duracion?.Trim(),
+                    Indicaciones = linea.Indicaciones?.Trim()
                 });
             }
+
+            // Un solo guardado: receta y detalles entran juntos o no entra nada.
+            _context.Recetas.Add(receta);
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Receta",
+                null,
+                $"Generó una receta de {receta.RecetaDetalles.Count} medicamento(s) " +
+                $"en la consulta {modelo.ConsultaId}.");
 
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Receta generada exitosamente.";
-            return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+            return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
         }
 
         // ── POST: /Consulta/GenerarOrden ──────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
-        public async Task<IActionResult> GenerarOrden(
-            int ConsultaId,
-            int ExamenId,
-            string? Observaciones)
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
+        public async Task<IActionResult> GenerarOrden(GenerarOrdenViewModel modelo)
         {
-            var consultaExiste = await _context.Consultas.AnyAsync(c => c.ConsultaId == ConsultaId);
+            var consultaExiste = await _context.Consultas
+                .AnyAsync(c => c.ConsultaId == modelo.ConsultaId);
+
             if (!consultaExiste)
                 return NotFound();
 
-            var examenExiste = await _context.Examenes.AnyAsync(e => e.ExamenId == ExamenId && e.ExamenEstado);
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
+            }
+
+            var examenExiste = await _context.Examenes
+                .AnyAsync(e => e.ExamenId == modelo.ExamenId && e.ExamenEstado);
+
             if (!examenExiste)
             {
                 TempData["Error"] = "Debe seleccionar un examen válido.";
-                return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+                return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
             }
 
             _context.OrdenExamenes.Add(new OrdenExamen
             {
-                ConsultaId = ConsultaId,
-                ExamenId = ExamenId,
+                ConsultaId = modelo.ConsultaId,
+                ExamenId = modelo.ExamenId,
                 OrdenFecha = HoraGuatemala(),
                 OrdenEstado = EstadoOrdenExamen.Solicitado,
-                ResultadoTexto = Observaciones
+                ResultadoTexto = modelo.Observaciones?.Trim()
             });
+
+            var examen = await _context.Examenes
+                .AsNoTracking()
+                .Where(e => e.ExamenId == modelo.ExamenId)
+                .Select(e => e.ExamenNombre)
+                .FirstOrDefaultAsync();
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "OrdenExamen",
+                null,
+                $"Pidió el examen {examen ?? modelo.ExamenId.ToString()} " +
+                $"en la consulta {modelo.ConsultaId}.");
 
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Orden de examen generada.";
-            return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+            return RedirectToAction(nameof(Detalle), new { id = modelo.ConsultaId });
         }
 
         // ── POST: /Consulta/AgendarSeguimiento ────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
-        public async Task<IActionResult> AgendarSeguimiento(
-            int ConsultaId,
-            int PacienteId,
-            int MedicoId,
-            DateTime FechaInicio,
-            DateTime FechaFin,
-            string Motivo)
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
+        public async Task<IActionResult> AgendarSeguimiento(AgendarSeguimientoViewModel modelo)
         {
+            var ConsultaId = modelo.ConsultaId;
+            var PacienteId = modelo.PacienteId;
+            var MedicoId = modelo.MedicoId;
+            var FechaInicio = modelo.FechaInicio;
+            var FechaFin = modelo.FechaFin;
+            var Motivo = modelo.Motivo;
+
             var consultaExiste = await _context.Consultas.AnyAsync(c => c.ConsultaId == ConsultaId);
             if (!consultaExiste)
                 return NotFound();
+
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+            }
+
+            var medicoActivo = await _context.Medicos
+                .AnyAsync(m => m.MedicoId == MedicoId && m.MedicoEstado);
+
+            if (!medicoActivo)
+            {
+                TempData["Error"] = "El médico seleccionado no existe o está inactivo.";
+                return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+            }
 
             var ahora = HoraGuatemala();
 
@@ -462,10 +661,17 @@ namespace CIVS.Controllers
                 MedicoId = MedicoId,
                 CitaFechaInicio = FechaInicio,
                 CitaFechafin = FechaFin,
-                CitaMotivo = Motivo,
+                CitaMotivo = Motivo.Trim(),
                 EstadoCita = EstadoCita.programada,
                 CitaFechaCreada = ahora
             });
+
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Cita",
+                null,
+                $"Agendó una cita de seguimiento para el " +
+                $"{FechaInicio:dd/MM/yyyy HH:mm}, desde la consulta {ConsultaId}.");
 
             await _context.SaveChangesAsync();
 
@@ -477,127 +683,36 @@ namespace CIVS.Controllers
         // Genera factura pendiente para Corte de Caja.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Medico")]
+        [Authorize(Roles = RolesSistema.AdministradorOMedico)]
         public async Task<IActionResult> FinalizarYCobrar(int ConsultaId)
         {
-            var consulta = await _context.Consultas
-                .Include(c => c.Cita)
-                    .ThenInclude(ci => ci.Paciente)
-                .FirstOrDefaultAsync(c => c.ConsultaId == ConsultaId);
+            // El armado de la factura (honorarios, exámenes y medicamentos) vive
+            // en IFacturacionService: son reglas de negocio, no de presentación.
+            var resultado = await _facturacion.GenerarFacturaDeConsultaAsync(ConsultaId);
 
-            if (consulta == null)
+            if (resultado.Estado == ResultadoFacturaEstado.ConsultaNoEncontrada)
                 return NotFound();
 
-            var facturaExistente = await _context.Facturas
-                .FirstOrDefaultAsync(f => f.CitaId == consulta.CitaId);
-
-            if (facturaExistente != null)
+            // Solo cuando de verdad se creó la factura. Si la consulta ya tenía
+            // una, no pasó nada que registrar.
+            if (resultado.Estado == ResultadoFacturaEstado.Creada)
             {
-                TempData["Success"] = facturaExistente.FacturaEstado == EstadoFactura.Pagada
-                    ? "La consulta ya tiene una factura pagada."
-                    : "La factura ya fue enviada a Corte de Caja y está pendiente de cobro.";
+                _auditoria.Registrar(
+                    AccionAuditoria.Crear,
+                    "Factura",
+                    resultado.FacturaId?.ToString(),
+                    $"Cerró la consulta {ConsultaId} y generó su factura pendiente de cobro.");
 
-                return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
+                await _context.SaveChangesAsync();
             }
 
-            var ordenes = await _context.OrdenExamenes
-                .Include(o => o.Examen)
-                .Where(o => o.ConsultaId == ConsultaId)
-                .ToListAsync();
-
-            var recetaDetalles = await _context.RecetaDetalles
-                .Include(rd => rd.Medicamento)
-                .Include(rd => rd.Receta)
-                .Where(rd => rd.Receta.ConsultaId == ConsultaId)
-                .ToListAsync();
-
-            var detalles = new List<FacturaDetalle>();
-            decimal subtotal = 0;
-
-            // Consulta médica.
-            detalles.Add(new FacturaDetalle
-            {
-                DetalleDescripcion = "Consulta médica",
-                DetalleCantidad = 1,
-                DetallePrecioUnitario = 150,
-                DetalleDescuento = 0,
-                DetalleTotalLinea = 150
-            });
-            subtotal += 150;
-
-            // Exámenes.
-            foreach (var o in ordenes)
-            {
-                var precio = o.Examen.ExamenPrecio ?? 0;
-
-                detalles.Add(new FacturaDetalle
-                {
-                    ExamenId = o.ExamenId,
-                    DetalleDescripcion = o.Examen.ExamenNombre,
-                    DetalleCantidad = 1,
-                    DetallePrecioUnitario = precio,
-                    DetalleDescuento = 0,
-                    DetalleTotalLinea = precio
-                });
-
-                subtotal += precio;
-            }
-
-            // Medicamentos.
-            foreach (var rd in recetaDetalles)
-            {
-                var precio = rd.Medicamento.MedicamentoPrecio ?? 0;
-                var dosis = string.IsNullOrWhiteSpace(rd.Dosis) ? "" : $" — {rd.Dosis}";
-
-                detalles.Add(new FacturaDetalle
-                {
-                    MedicamentoId = rd.MedicamentoId,
-                    DetalleDescripcion = $"{rd.Medicamento.MedicamentoNombre}{dosis}",
-                    DetalleCantidad = 1,
-                    DetallePrecioUnitario = precio,
-                    DetalleDescuento = 0,
-                    DetalleTotalLinea = precio
-                });
-
-                subtotal += precio;
-            }
-
-            int correlativo = await _context.Facturas.CountAsync() + 1;
-            var ahora = HoraGuatemala();
-
-            var factura = new Factura
-            {
-                FacturaNumero = $"FAC-{correlativo:D6}",
-                PacienteId = consulta.Cita.PacienteId,
-                CitaId = consulta.CitaId,
-                FacturaFecha = ahora,
-                FacturaSubtotal = subtotal,
-                FacturaDescuento = 0,
-                FacturaImpuesto = 0,
-                FacturaTotal = subtotal,
-                FacturaEstado = EstadoFactura.Emitida,
-                FacturaFechaRegistro = ahora
-            };
-
-            _context.Facturas.Add(factura);
-            await _context.SaveChangesAsync();
-
-            foreach (var d in detalles)
-            {
-                d.FacturaId = factura.FacturaId;
-                _context.FacturaDetalle.Add(d);
-            }
-
-            await _context.SaveChangesAsync();
-
-            TempData["Success"] =
-                $"Consulta finalizada. La factura {factura.FacturaNumero} fue enviada a Corte de Caja como pendiente de cobro.";
+            TempData["Success"] = resultado.Mensaje;
 
             return RedirectToAction(nameof(Detalle), new { id = ConsultaId });
         }
 
         // ── GET: /Consulta/Pago/5 ─────────────────────────────────────────────
-        [Authorize(Roles = "Administrador,Contabilidad")]
+        [Authorize(Roles = RolesSistema.AdministradorOContabilidad)]
         public async Task<IActionResult> Pago(int id)
         {
             var factura = await _context.Facturas
@@ -609,45 +724,55 @@ namespace CIVS.Controllers
             if (factura == null)
                 return NotFound();
 
+            ViewBag.MetodosPago = await _context.MetodoPagos
+                .AsNoTracking()
+                .Where(m => m.MetodoPagoEstado)
+                .OrderBy(m => m.MetodoPagoId)
+                .ToListAsync();
+
             return View(factura);
         }
 
         // ── POST: /Consulta/RegistrarPago ─────────────────────────────────────
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Administrador,Contabilidad")]
-        public async Task<IActionResult> RegistrarPago(int FacturaId)
+        [Authorize(Roles = RolesSistema.AdministradorOContabilidad)]
+        public async Task<IActionResult> RegistrarPago(RegistrarPagoViewModel modelo)
         {
-            var factura = await _context.Facturas
-                .Include(f => f.Cita)
-                .FirstOrDefaultAsync(f => f.FacturaId == FacturaId);
-
-            if (factura == null)
-                return NotFound();
-
-            if (factura.FacturaEstado == EstadoFactura.Pagada)
+            if (!ModelState.IsValid)
             {
-                TempData["Success"] = $"La factura {factura.FacturaNumero} ya estaba pagada.";
-                return RedirectToAction(nameof(PagoCompletado), new { id = FacturaId });
+                TempData["Error"] = ErroresDeValidacion();
+                return RedirectToAction(nameof(Pago), new { id = modelo.FacturaId });
             }
 
-            factura.FacturaEstado = EstadoFactura.Pagada;
+            var resultado = await _cobroService.RegistrarCobroAsync(
+                modelo.FacturaId,
+                modelo.MetodoPagoId,
+                modelo.PagoReferencia?.Trim());
 
-            if (factura.Cita != null)
-                factura.Cita.EstadoCita = EstadoCita.atendida;
+            if (resultado.Estado == ResultadoCobroEstado.FacturaNoEncontrada)
+                return NotFound();
 
-            await _context.SaveChangesAsync();
+            if (resultado.EsError)
+            {
+                TempData["Error"] = resultado.Mensaje;
+                return RedirectToAction(nameof(Pago), new { id = modelo.FacturaId });
+            }
 
-            TempData["Success"] = $"Pago registrado. Factura {factura.FacturaNumero} completada.";
+            var fel = await EmitirDteAsync(modelo.FacturaId);
 
-            return RedirectToAction(nameof(PagoCompletado), new { id = FacturaId });
+            TempData[fel.RequiereAtencion ? "Error" : "Success"] =
+                $"{resultado.Mensaje} {fel.Mensaje}".Trim();
+
+            return RedirectToAction(nameof(PagoCompletado), new { id = modelo.FacturaId });
         }
 
         // ── GET: /Consulta/PagoCompletado/5 ──────────────────────────────────
-        [Authorize(Roles = "Administrador,Contabilidad")]
+        [Authorize(Roles = RolesSistema.AdministradorOContabilidad)]
         public async Task<IActionResult> PagoCompletado(int id)
         {
             var factura = await _context.Facturas
+                .Include(f => f.Dte)
                 .Include(f => f.Paciente)
                 .Include(f => f.Detalles)
                 .Include(f => f.Cita)

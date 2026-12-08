@@ -1,62 +1,90 @@
 ﻿@model CIVS.Models.Factura
+@using CIVS.Models
 
 @{
     ViewData["Title"] = "Consulta completada";
+
+    var dte = Model.Dte;
+    var autorizado = dte != null && dte.DteEstado == EstadoDte.Certificado;
 }
 
-<div class="row g-3 mt-1 justify-content-center">
-    <div class="col-lg-6">
-        <div class="bg-white border rounded-4 shadow-sm p-5 text-center">
+<div class="civs-hito">
+    <div class="card">
+        <div class="card-body p-4">
 
-            <!-- Ícono de éxito -->
-            <div style="width:80px;height:80px;border-radius:50%;
-                        background:linear-gradient(135deg,#e8f5ee,#d1fae5);
-                        display:flex;align-items:center;justify-content:center;
-                        margin:0 auto 20px;font-size:2.5rem;">
-                ✅
+            <div class="civs-hito-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
             </div>
 
-            <h2 class="fw-bold mb-2" style="color:#1a5c38;">¡Consulta completada!</h2>
-            <p class="text-muted mb-4">
-                El pago fue registrado exitosamente.
-            </p>
+            <h1 class="civs-hito-titulo">Consulta completada</h1>
+            <p class="civs-hito-sub">El pago quedó registrado en la caja del día.</p>
 
-            <!-- Resumen -->
-            <div class="border rounded-3 p-3 mb-4 text-start"
-                 style="background:#f8fdfb;">
-                <div class="d-flex justify-content-between mb-2 small">
-                    <span class="text-muted">Factura</span>
-                    <span class="fw-semibold">@Model.FacturaNumero</span>
+            <div class="civs-resumen text-start">
+                <div class="civs-resumen-fila">
+                    <span>Factura</span>
+                    <span>@Model.FacturaNumero</span>
                 </div>
-                <div class="d-flex justify-content-between mb-2 small">
-                    <span class="text-muted">Paciente</span>
-                    <span class="fw-semibold">
-                        @Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido
+                <div class="civs-resumen-fila">
+                    <span>Paciente</span>
+                    <span>@Model.Paciente.PacienteNombres @Model.Paciente.PacienteApellido</span>
+                </div>
+                <div class="civs-resumen-fila">
+                    <span>Médico</span>
+                    <span>
+                        Dr. @Model.Cita?.Medico?.MedicoNombres @Model.Cita?.Medico?.MedicoApellidos
                     </span>
                 </div>
-                <div class="d-flex justify-content-between mb-2 small">
-                    <span class="text-muted">Médico</span>
-                    <span class="fw-semibold">
-                        Dr. @Model.Cita?.Medico?.MedicoNombres
-                        @Model.Cita?.Medico?.MedicoApellidos
-                    </span>
+                <div class="civs-resumen-fila civs-resumen-total">
+                    <span>Total pagado</span>
+                    <span>Q @Model.FacturaTotal.ToString("N2")</span>
                 </div>
-                <div class="d-flex justify-content-between small">
-                    <span class="text-muted">Total pagado</span>
-                    <span class="fw-bold fs-6" style="color:#1a5c38;">
-                        Q @Model.FacturaTotal.ToString("0.00")
-                    </span>
-                </div>
+
+                @if (autorizado)
+                {
+                    <div class="mt-3 pt-3 border-top">
+                        <span class="civs-dato-label">Autorización SAT (FEL)</span>
+                        <span class="civs-uuid">@dte!.DteUuid</span>
+                    </div>
+                }
             </div>
 
-            <div class="d-flex gap-2 justify-content-center">
-                <a asp-controller="Cita" asp-action="Index"
-                   class="btn btn-outline-success rounded-pill px-4">
-                    Ver citas
-                </a>
-                <a asp-controller="Home" asp-action="Index"
-                   class="btn btn-primary rounded-pill px-4">
+            @if (dte != null && dte.DteEsSimulado)
+            {
+                <div class="alert alert-danger no-toast text-start mt-3">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                    <div>
+                        <strong>Sin validez fiscal.</strong>
+                        El DTE lo emitió el certificador simulado.
+                    </div>
+                </div>
+            }
+            else if (dte != null && dte.DteEstado is EstadoDte.Pendiente or EstadoDte.Rechazado)
+            {
+                <!-- El cobro quedó bien, pero la factura todavía no es válida
+                     ante la SAT: quien cobró tiene que saberlo antes de entregar
+                     el documento al paciente. -->
+                <div class="alert alert-warning no-toast text-start mt-3">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                    <div>
+                        <strong>Falta la autorización de la SAT.</strong>
+                        El pago quedó registrado, pero la factura electrónica no se emitió.
+                        Reintentá desde Corte de Caja antes de entregarla al paciente.
+                    </div>
+                </div>
+            }
+
+            <div class="civs-hito-acciones">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">
                     Ir al inicio
+                </a>
+                <a asp-controller="CorteCaja" asp-action="DetalleFactura"
+                   asp-route-id="@Model.FacturaId" class="btn btn-outline-primary">
+                    Ver la factura
+                </a>
+                <a asp-controller="CorteCaja" asp-action="FacturaImprimir"
+                   asp-route-id="@Model.FacturaId" target="_blank" class="btn btn-primary btn-icono">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+                    Imprimir
                 </a>
             </div>
 

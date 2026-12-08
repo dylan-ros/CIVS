@@ -1,4 +1,4 @@
-﻿@model List<CIVS.Models.Medicamento>
+﻿@model CIVS.Models.ViewModels.PaginaDe<CIVS.Models.Medicamento>
 
 @{
     ViewData["Title"] = "Medicamentos e insumos";
@@ -7,81 +7,52 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Farmacia
-                </span>
-                <span class="text-muted small">Medicamentos e Insumos</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Consulta de medicamentos e insumos
-            </h2>
-
-            <p class="text-muted mb-0">
-                Buscá por nombre, presentación, concentración o unidad.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2">
-            <a asp-controller="Medicamento"
-               asp-action="CrearMedicamentoInsumo"
-               class="btn btn-primary">
-                + Nuevo medicamento
-            </a>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a4.95 4.95 0 01-7-7l6-6a4.95 4.95 0 017 7z" /><path d="M8.5 8.5l7 7" /></svg>
+            </span>
+            Consulta de medicamentos e insumos
+        </h1>
+        <p class="civs-page-sub">
+            Buscá por nombre, presentación, concentración o unidad.
+        </p>
     </div>
 
-    <hr class="my-3" />
-
-    <!-- Buscador -->
-    <form asp-controller="Medicamento" asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
-        <div class="col-12 col-md-6">
-            <label class="form-label">Buscar</label>
-            <input name="q"
-                   value="@q"
-                   class="form-control"
-                   placeholder="Ej. Amoxicilina, Tabletas, 500 mg..." />
-        </div>
-
-        <div class="col-12 col-md-auto">
-            <button type="submit" class="btn btn-outline-primary w-100">
-                Buscar
-            </button>
-        </div>
-
-        <div class="col-12 col-md-auto">
-            <a asp-controller="Medicamento"
-               asp-action="Index"
-               class="btn btn-outline-secondary w-100">
-                Limpiar
+    <div class="civs-acciones">
+        <a asp-controller="Medicamento"
+               asp-action="CrearMedicamentoInsumo"
+               class="btn btn-primary">
+            Nuevo medicamento
             </a>
-        </div>
-    </form>
+    </div>
+</div>
+
+<form asp-controller="Medicamento" asp-action="Index" method="get" class="civs-toolbar">
+    <div class="civs-buscador">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
+        <input type="search" name="q" value="@q" class="form-control"
+               placeholder="Buscar por nombre, presentación, concentración o unidad..." autocomplete="off" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Buscar</button>
+
+    @if (!string.IsNullOrWhiteSpace(q))
+    {
+        <a asp-controller="Medicamento" asp-action="Index" class="btn btn-outline-secondary">Limpiar</a>
+    }
+</form>
+
+<div class="card p-4">
 
     <!-- Resultados -->
     @if (string.IsNullOrWhiteSpace(q))
@@ -90,7 +61,7 @@
             Ingresá un término de búsqueda para consultar medicamentos e insumos.
         </div>
     }
-    else if (Model == null || !Model.Any())
+    else if (Model == null || Model.EstaVacia)
     {
         <div class="alert alert-light border mb-0">
             No se encontraron resultados para: <strong>@q</strong>.
@@ -113,7 +84,7 @@
                 </thead>
 
                 <tbody>
-                    @foreach (var m in Model)
+                    @foreach (var m in Model.Elementos)
                     {
                         var textoConfirmacion = m.MedicamentoEstado
                         ? "¿Desactivar este medicamento o insumo?"
@@ -159,13 +130,13 @@
                             <td>
                         @if (m.MedicamentoEstado)
                                 {
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                    <span class="civs-chip civs-chip-exito">
                                         Activo
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                    <span class="civs-chip civs-chip-neutro">
                                         Inactivo
                                     </span>
                                 }
@@ -205,7 +176,7 @@
         </div>
 
         <p class="text-muted small mb-0 mt-2">
-            @Model.Count resultado(s) encontrado(s) para «@q».
+            @Model.TotalElementos resultado(s) encontrado(s) para «@q».
         </p>
     }
 
@@ -213,11 +184,17 @@
 
 @section Scripts {
     <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }
+
+@await Html.PartialAsync("_Paginacion", new CIVS.Models.ViewModels.PaginacionViewModel
+{
+    PaginaActual = Model.PaginaActual,
+    TotalPaginas = Model.TotalPaginas,
+    Desde = Model.Desde,
+    Hasta = Model.Hasta,
+    Total = Model.TotalElementos,
+    Accion = "Index",
+    Controlador = "Medicamento",
+    Parametros = new Dictionary<string, string?> { ["q"] = ViewBag.Q as string }
+})

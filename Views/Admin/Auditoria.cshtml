@@ -1,4 +1,4 @@
-﻿@model List<CIVS.Models.Auditoria>
+﻿@model CIVS.Models.ViewModels.PaginaDe<CIVS.Models.Auditoria>
 
 @{
     ViewData["Title"] = "Bitácora de auditoría";
@@ -11,54 +11,35 @@
 
 @if (TempData["Success"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-success alert-dismissible fade show shadow" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-success">@TempData["Success"]</div>
 }
 
 @if (TempData["Error"] != null)
 {
-    <div style="position:fixed; top:20px; right:20px; z-index:9999; min-width:320px; max-width:420px;">
-        <div class="alert alert-danger alert-dismissible fade show shadow" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-    </div>
+    <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<div class="bg-white border rounded-4 shadow-sm p-4 mt-3">
-
-    <!-- Encabezado -->
-    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-3">
-        <div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
-                    Administración
-                </span>
-                <span class="text-muted small">Bitácora del sistema</span>
-            </div>
-
-            <h2 class="mt-2 mb-1 fw-semibold" style="color:#1e7e34; letter-spacing:.2px;">
-                Bitácora de auditoría
-            </h2>
-
-            <p class="text-muted mb-0">
-                Registro de acciones importantes realizadas dentro del sistema CIVS.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2 flex-wrap">
-            <a asp-action="Index" class="btn btn-outline-secondary">
-                Volver al panel
-            </a>
-        </div>
+<div class="civs-page-head">
+    <div>
+        <h1 class="civs-page-title">
+            <span class="civs-stat-icono">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+            </span>
+            Bitácora de auditoría
+        </h1>
+        <p class="civs-page-sub">
+            Registro de acciones importantes realizadas dentro del sistema CIVS.
+        </p>
     </div>
 
-    <hr class="my-3" />
+    <div class="civs-acciones">
+        <a asp-action="Index" class="btn btn-outline-secondary">
+                Volver al panel
+            </a>
+    </div>
+</div>
+
+<div class="card p-4">
 
     <!-- Filtros -->
     <form asp-action="Auditoria" method="get" class="row g-2 align-items-end mb-3">
@@ -74,14 +55,14 @@
         <div class="col-12 col-md-2">
             <label class="form-label">Acción</label>
             <select name="accion" class="form-select">
+                @* Sale de AccionAuditoria.Todas y no de una lista escrita a mano:
+                   así una acción nueva aparece en el filtro sin que haya que
+                   acordarse de agregarla también acá. *@
                 <option value="">Todas</option>
-                <option value="LOGIN" selected="@(accion == "LOGIN")">LOGIN</option>
-                <option value="LOGOUT" selected="@(accion == "LOGOUT")">LOGOUT</option>
-                <option value="CREATE" selected="@(accion == "CREATE")">CREATE</option>
-                <option value="UPDATE" selected="@(accion == "UPDATE")">UPDATE</option>
-                <option value="DELETE" selected="@(accion == "DELETE")">DELETE</option>
-                <option value="ACTIVATE" selected="@(accion == "ACTIVATE")">ACTIVATE</option>
-                <option value="DEACTIVATE" selected="@(accion == "DEACTIVATE")">DEACTIVATE</option>
+                @foreach (var opcion in AccionAuditoria.Todas)
+                {
+                    <option value="@opcion" selected="@(accion == opcion)">@opcion</option>
+                }
             </select>
         </div>
 
@@ -120,14 +101,14 @@
         <div class="d-flex flex-wrap gap-2">
             @if (!string.IsNullOrWhiteSpace(q))
             {
-                <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
+                <span class="civs-chip civs-chip-info">
                     Búsqueda: @q
                 </span>
             }
 
             @if (!string.IsNullOrWhiteSpace(accion))
             {
-                <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning-subtle">
+                <span class="civs-chip civs-chip-alerta">
                     Acción: @accion
                 </span>
             }
@@ -151,20 +132,19 @@
                         && string.IsNullOrWhiteSpace(desde)
                         && string.IsNullOrWhiteSpace(hasta))
             {
-                <span class="badge rounded-pill"
-                      style="background:#e9f7ef; color:#1e7e34; border:1px solid #cfeedd;">
+                <span class="civs-chip civs-chip-neutro">
                     Mostrando registros recientes
                 </span>
             }
         </div>
 
         <span class="text-muted small">
-            @(Model?.Count ?? 0) registro(s) encontrado(s)
+            @(Model?.TotalElementos ?? 0) registro(s) encontrado(s)
         </span>
     </div>
 
     <!-- Resultados -->
-    @if (Model == null || !Model.Any())
+    @if (Model == null || Model.EstaVacia)
     {
         <div class="alert alert-light border mb-0">
             No se encontraron registros de auditoría con los filtros aplicados.
@@ -186,7 +166,7 @@
                 </thead>
 
                 <tbody>
-                    @foreach (var a in Model)
+                    @foreach (var a in Model.Elementos)
                     {
                         <tr>
                             <td class="text-muted small" style="white-space:nowrap;">
@@ -197,44 +177,56 @@
                                 @switch (a.AuditoriaAccion)
                                 {
                                     case "LOGIN":
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <span class="civs-chip civs-chip-exito">
                                             LOGIN
                                         </span>
                                         break;
 
                                     case "LOGOUT":
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                                        <span class="civs-chip civs-chip-neutro">
                                             LOGOUT
                                         </span>
                                         break;
 
                                     case "CREATE":
-                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                        <span class="civs-chip civs-chip-info">
                                             CREATE
                                         </span>
                                         break;
 
                                     case "UPDATE":
-                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                        <span class="civs-chip civs-chip-alerta">
                                             UPDATE
                                         </span>
                                         break;
 
                                     case "DELETE":
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                        <span class="civs-chip civs-chip-error">
                                             DELETE
                                         </span>
                                         break;
 
                                     case "ACTIVATE":
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <span class="civs-chip civs-chip-exito">
                                             ACTIVATE
                                         </span>
                                         break;
 
                                     case "DEACTIVATE":
-                                        <span class="badge bg-dark-subtle text-dark border border-dark-subtle">
+                                        <span class="civs-chip civs-chip-neutro">
                                             DEACTIVATE
+                                        </span>
+                                        break;
+
+                                    case "COBRO":
+                                        <span class="civs-chip civs-chip-exito">
+                                            COBRO
+                                        </span>
+                                        break;
+
+                                    case "ANULAR":
+                                        <span class="civs-chip civs-chip-error">
+                                            ANULAR
                                         </span>
                                         break;
 
@@ -296,11 +288,23 @@
 
 @section Scripts {
     <script>
-        setTimeout(function () {
-            document.querySelectorAll('.alert.alert-success, .alert.alert-danger')
-                .forEach(function (alertEl) {
-                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
-                });
-        }, 3000);
     </script>
 }
+
+@await Html.PartialAsync("_Paginacion", new CIVS.Models.ViewModels.PaginacionViewModel
+{
+    PaginaActual = Model.PaginaActual,
+    TotalPaginas = Model.TotalPaginas,
+    Desde = Model.Desde,
+    Hasta = Model.Hasta,
+    Total = Model.TotalElementos,
+    Accion = "Auditoria",
+    Controlador = "Admin",
+    Parametros = new Dictionary<string, string?>
+    {
+        ["q"] = ViewBag.Q as string,
+        ["accion"] = ViewBag.Accion as string,
+        ["desde"] = ViewBag.Desde as string,
+        ["hasta"] = ViewBag.Hasta as string
+    }
+})

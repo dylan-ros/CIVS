@@ -1,22 +1,18 @@
 ﻿@using System.Security.Claims
-@using System.Globalization
 
 @{
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
 
-    var isAdmin = User.IsInRole("Administrador") || User.IsInRole("Admin");
-    var isMedico = User.IsInRole("Medico") || User.IsInRole("Médico");
-    var isContabilidad = User.IsInRole("Contabilidad");
-    var isCajero = User.IsInRole("Cajero");
-    var isLaboratorista = User.IsInRole("Laboratorista") || User.IsInRole("Laboratorio");
-    var isRecepcionista = User.IsInRole("Recepcionista") || User.IsInRole("Recepcion") || User.IsInRole("Recepción");
-    var isFarmacia = User.IsInRole("Farmacia") || User.IsInRole("Farmaceutico") || User.IsInRole("Farmacéutico");
+    var isAdmin = User.IsInRole(RolesSistema.Administrador);
+    var isMedico = User.IsInRole(RolesSistema.Medico);
+    var isContabilidad = User.IsInRole(RolesSistema.Contabilidad);
+    var isLaboratorista = User.IsInRole(RolesSistema.Laboratorista);
+    var isRecepcionista = User.IsInRole(RolesSistema.Recepcionista);
 
     var puedeFrontOffice = isAdmin || isMedico || isRecepcionista;
-    var puedeFarmacia = isAdmin || isFarmacia;
+    var puedeFarmacia = isAdmin || isRecepcionista || isLaboratorista;
     var puedeLaboratorio = isAdmin || isMedico || isLaboratorista;
-    var puedeCaja = isAdmin || isContabilidad || isCajero;
-    var puedeAdmin = isAdmin;
+    var puedeCaja = isAdmin || isContabilidad;
 
     var nombreUsuario = User.FindFirst("NombreCompleto")?.Value
         ?? User.Identity?.Name
@@ -24,14 +20,75 @@
 
     var rolPrincipal = isAdmin ? "Administrador"
         : isContabilidad ? "Contabilidad"
-        : isCajero ? "Caja"
         : isMedico ? "Médico"
         : isLaboratorista ? "Laboratorio"
-        : isFarmacia ? "Farmacia"
         : isRecepcionista ? "Recepción"
         : "Usuario";
 
-    var inicioController = (isContabilidad || isCajero) && !isAdmin ? "CorteCaja" : "Home";
+    // Iniciales para el avatar
+    var partes = nombreUsuario.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var iniciales = partes.Length >= 2
+        ? $"{partes[0][0]}{partes[1][0]}".ToUpper()
+        : (nombreUsuario.Length >= 2 ? nombreUsuario[..2].ToUpper() : "U");
+
+    var inicioController = isContabilidad && !isAdmin ? "CorteCaja" : "Home";
+
+    // ── Marcado de la sección activa en la barra lateral ────────────────────
+    //
+    // Antes se comparaba sólo el controlador: estando en "Nuevo paciente" se
+    // resaltaba "Pacientes", y cualquier pantalla de caja dejaba la marca pegada
+    // en "Corte de caja".
+    //
+    // Ahora se compara controlador + acción. Si la pantalla actual no tiene un
+    // enlace propio en el menú (editar, detalle, imprimir...), se resalta el
+    // enlace principal de ese módulo, que es lo que el usuario espera.
+    var ctrl = (ViewContext.RouteData.Values["controller"] as string ?? "").ToLowerInvariant();
+    var accion = (ViewContext.RouteData.Values["action"] as string ?? "").ToLowerInvariant();
+
+    // Pantallas que no están en el menú pero pertenecen a un módulo.
+    var moduloDe = new Dictionary<string, string>
+    {
+        ["consulta"] = "cita"  // las consultas se abren desde la agenda
+    };
+
+    var ctrlEfectivo = moduloDe.TryGetValue(ctrl, out var padre) ? padre : ctrl;
+
+    // Todos los pares controlador/acción que sí tienen enlace propio.
+    var enlacesDelMenu = new HashSet<string>
+    {
+        "home/index",
+        "paciente/index", "paciente/crearpaciente",
+        "cita/index", "cita/crearcitas",
+        "medico/index",
+        "medicamento/index", "medicamento/crearmedicamentoinsumo",
+        "laboratorio/index", "laboratorio/crearorden",
+        "laboratorio/crearexamen", "laboratorio/crearreceta",
+        "cortecaja/index", "cortecaja/facturaspendientes",
+        "cortecaja/facturas", "cortecaja/crearfactura",
+        "admin/index", "admin/usuarios", "admin/auditoria", "admin/crearusuario"
+    };
+
+    var rutaActual = $"{ctrlEfectivo}/{accion}";
+    var rutaTieneEnlacePropio = enlacesDelMenu.Contains(rutaActual);
+
+    // esPrincipal: el enlace que representa al módulo entero (su listado).
+    Func<string, string, bool, string> activo = (c, a, esPrincipal) =>
+    {
+        c = c.ToLowerInvariant();
+        a = a.ToLowerInvariant();
+
+        if (ctrlEfectivo != c)
+            return "";
+
+        if (accion == a)
+            return "activo";
+
+        // Pantalla sin enlace propio: se marca el principal del módulo.
+        if (esPrincipal && !rutaTieneEnlacePropio)
+            return "activo";
+
+        return "";
+    };
 }
 
 <!DOCTYPE html>
@@ -40,697 +97,389 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>@ViewData["Title"] - CIVS</title>
+    <title>@ViewData["Title"] · CIVS</title>
 
     <link rel="icon" type="image/x-icon" href="~/favicon.ico" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/civs.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/CIVS.styles.css" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 
-<body class="@(isAuthenticated ? "layout-auth" : "layout-public")">
+<body>
 
-    <!-- NAVBAR SUPERIOR -->
-    <header>
-        <nav class="navbar navbar-light bg-white border-bottom shadow-sm px-4 py-2">
-            <a class="navbar-brand fw-bold d-flex align-items-center gap-2"
-               asp-controller="@inicioController"
-               asp-action="Index">
-                <span class="brand-logo-box">
-                    <img src="~/logo-civs.png" alt="CIVS" class="brand-logo" />
+@if (!isAuthenticated)
+{
+    @* Pantallas públicas (login, recuperación) traen su propio diseño. *@
+    @RenderBody()
+}
+else
+{
+    <div class="civs-app" id="civsApp">
+
+        <div class="civs-backdrop" onclick="civsCerrarSidebar()"></div>
+
+        <!-- ══════════════ BARRA LATERAL ══════════════ -->
+        <aside class="civs-sidebar">
+
+            <a class="civs-marca" asp-controller="@inicioController" asp-action="Index">
+                <img src="~/logo-civs.png" alt="CIVS" />
+                <span class="civs-marca-texto">
+                    <span class="civs-marca-titulo">CIVS</span><br />
+                    <span class="civs-marca-sub">Clínica Vida Sana</span>
                 </span>
             </a>
 
-            <div class="d-flex align-items-center gap-3">
-                @if (isAuthenticated)
-                {
-                    <div class="d-none d-lg-flex flex-column align-items-end lh-sm">
-                        <span class="small fw-semibold" style="color:#1a5c38;">
-                            @nombreUsuario
-                        </span>
-                        <span class="badge rounded-pill mt-1"
-                              style="background:#e9f7ef;color:#1e7e34;border:1px solid #cfeedd;font-size:.68rem;">
-                            @rolPrincipal
-                        </span>
-                    </div>
+            <nav class="civs-nav">
 
-                    <form asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
-                            Cerrar sesión
-                        </button>
-                    </form>
-                }
-            </div>
-        </nav>
-    </header>
+                <div class="civs-nav-grupo">
+                    <div class="civs-nav-titulo">General</div>
 
-    <!-- CONTENIDO PRINCIPAL -->
-    <div class="app-shell">
-        <main role="main" class="app-main">
-            @RenderBody()
-        </main>
-    </div>
-
-    @if (isAuthenticated)
-    {
-        <!-- DOCK INFERIOR -->
-        <div id="dock-wrapper">
-            <div id="dock">
-
-                <!-- INICIO -->
-                <div class="dock-item" data-modulo="home">
-                    <div class="dock-menu" id="menu-home">
-                        @if ((isContabilidad || isCajero) && !isAdmin)
-                        {
-                            <a asp-controller="CorteCaja" asp-action="Index">Dashboard financiero</a>
-                        }
-                        else
-                        {
-                            <a asp-controller="Home" asp-action="Index">Inicio</a>
-                        }
-                    </div>
-
-                    <button type="button" class="dock-icon" onclick="toggleMenu('home', event)" title="Inicio">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z" />
-                            <path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625c-1.036 0-1.875-.84-1.875-1.875v-6.198c.03-.028.061-.056.091-.086L12 5.43z" />
-                        </svg>
-                        <span>Inicio</span>
-                    </button>
+                    @if (isContabilidad && !isAdmin)
+                    {
+                        <a asp-controller="CorteCaja" asp-action="Index" class="@activo("CorteCaja", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><path d="M9 22V12h6v10" /></svg>
+                            <span>Inicio</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Home" asp-action="Index" class="@activo("Home", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><path d="M9 22V12h6v10" /></svg>
+                            <span>Inicio</span>
+                        </a>
+                    }
                 </div>
 
-                <!-- FRONT OFFICE -->
                 @if (puedeFrontOffice)
                 {
-                    <div class="dock-item" data-modulo="frontoffice">
-                        <div class="dock-menu" id="menu-frontoffice">
-                            <a asp-controller="Paciente" asp-action="Index">Consulta pacientes</a>
+                    <div class="civs-nav-grupo">
+                        <div class="civs-nav-titulo">Atención</div>
 
-                            @if (isAdmin || isRecepcionista)
-                            {
-                                <a asp-controller="Medico" asp-action="Index">Consulta médicos</a>
-                                <a asp-controller="Cita" asp-action="Index">Consulta citas</a>
-                                <div class="dock-menu-divider"></div>
-                                <a asp-controller="Paciente" asp-action="CrearPaciente">+ Nuevo paciente</a>
-                                <a asp-controller="Cita" asp-action="CrearCitas">+ Nueva cita</a>
-                            }
+                        <a asp-controller="Paciente" asp-action="Index" class="@activo("Paciente", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87" /><path d="M16 3.13a4 4 0 010 7.75" /></svg>
+                            <span>Pacientes</span>
+                        </a>
 
-                            @if (isMedico && !isAdmin)
-                            {
-                                <a asp-controller="Cita" asp-action="Index">Mi agenda</a>
-                            }
-                        </div>
+                        <a asp-controller="Cita" asp-action="Index" class="@activo("Cita", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+                            <span>@(isMedico && !isAdmin ? "Mi agenda" : "Citas")</span>
+                        </a>
 
-                        <button type="button" class="dock-icon" onclick="toggleMenu('frontoffice', event)" title="Front Office">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M4.5 6.375a4.125 4.125 0 118.25 0 4.125 4.125 0 01-8.25 0zM14.25 8.625a3.375 3.375 0 116.75 0 3.375 3.375 0 01-6.75 0zM1.5 19.125a7.125 7.125 0 0114.25 0v.003l-.001.119a.75.75 0 01-.363.63 13.067 13.067 0 01-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 01-.364-.63l-.001-.122zM17.25 19.128l-.001.144a2.25 2.25 0 01-.233.96 10.088 10.088 0 005.06-1.01.75.75 0 00.42-.643 4.875 4.875 0 00-6.957-4.611 8.586 8.586 0 011.71 5.157v.003z" />
-                            </svg>
-                            <span>Front</span>
-                        </button>
+                        @if (isAdmin || isRecepcionista)
+                        {
+                            <a asp-controller="Medico" asp-action="Index" class="@activo("Medico", "Index", true)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0016.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 002 8.5c0 2.3 1.5 4.05 3 5.5l7 7z" /></svg>
+                                <span>Médicos</span>
+                            </a>
+
+                            <a asp-controller="Paciente" asp-action="CrearPaciente" class="civs-nav-accion @activo("Paciente", "CrearPaciente", false)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>Nuevo paciente</span>
+                            </a>
+
+                            <a asp-controller="Cita" asp-action="CrearCitas" class="civs-nav-accion @activo("Cita", "CrearCitas", false)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>Nueva cita</span>
+                            </a>
+                        }
                     </div>
                 }
 
-                <!-- FARMACIA -->
                 @if (puedeFarmacia)
                 {
-                    <div class="dock-item" data-modulo="farmacia">
-                        <div class="dock-menu" id="menu-farmacia">
-                            <a asp-controller="Medicamento" asp-action="Index">Consulta medicamentos</a>
-                            <div class="dock-menu-divider"></div>
-                            <a asp-controller="Medicamento" asp-action="CrearMedicamentoInsumo">+ Nuevo medicamento</a>
-                        </div>
+                    <div class="civs-nav-grupo">
+                        <div class="civs-nav-titulo">Farmacia</div>
 
-                        <button type="button" class="dock-icon" onclick="toggleMenu('farmacia', event)" title="Farmacia">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path fill-rule="evenodd" d="M11.828 2.25c-.916 0-1.699.663-1.85 1.567l-.091.549a.798.798 0 01-.517.608 7.45 7.45 0 00-.478.198.798.798 0 01-.796-.064l-.453-.324a1.875 1.875 0 00-2.416.2l-.243.243a1.875 1.875 0 00-.2 2.416l.324.453a.798.798 0 01.064.796 7.448 7.448 0 00-.198.478.798.798 0 01-.608.517l-.55.092a1.875 1.875 0 00-1.566 1.849v.344c0 .916.663 1.699 1.567 1.85l.549.091c.281.047.508.25.608.517.06.162.127.321.198.478a.798.798 0 01-.064.796l-.324.453a1.875 1.875 0 00.2 2.416l.243.243c.648.648 1.67.733 2.416.2l.453-.324a.798.798 0 01.796-.064c.157.071.316.137.478.198.267.1.47.327.517.608l.092.55c.15.903.932 1.566 1.849 1.566h.344c.916 0 1.699-.663 1.85-1.567l.091-.549a.798.798 0 01.517-.608 7.52 7.52 0 00.478-.198.798.798 0 01.796.064l.453.324a1.875 1.875 0 002.416-.2l.243-.243c.648-.648.733-1.67.2-2.416l-.324-.453a.798.798 0 01-.064-.796c.071-.157.137-.316.198-.478.1-.267.327-.47.608-.517l.55-.091a1.875 1.875 0 001.566-1.85v-.344c0-.916-.663-1.699-1.567-1.85l-.549-.091a.798.798 0 01-.608-.517 7.507 7.507 0 00-.198-.478.798.798 0 01.064-.796l.324-.453a1.875 1.875 0 00-.2-2.416l-.243-.243a1.875 1.875 0 00-2.416-.2l-.453.324a.798.798 0 01-.796.064 7.462 7.462 0 00-.478-.198.798.798 0 01-.608-.517l-.091-.55a1.875 1.875 0 00-1.85-1.566h-.344zM12 15.75a3.75 3.75 0 100-7.5 3.75 3.75 0 000 7.5z" clip-rule="evenodd" />
-                            </svg>
-                            <span>Farmacia</span>
-                        </button>
+                        <a asp-controller="Medicamento" asp-action="Index" class="@activo("Medicamento", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a4.95 4.95 0 01-7-7l6-6a4.95 4.95 0 017 7z" /><path d="M8.5 8.5l7 7" /></svg>
+                            <span>Medicamentos</span>
+                        </a>
+
+                        <a asp-controller="Medicamento" asp-action="CrearMedicamentoInsumo" class="civs-nav-accion @activo("Medicamento", "CrearMedicamentoInsumo", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                            <span>Nuevo medicamento</span>
+                        </a>
                     </div>
                 }
 
-                <!-- LABORATORIO -->
                 @if (puedeLaboratorio)
                 {
-                    <div class="dock-item" data-modulo="laboratorio">
-                        <div class="dock-menu" id="menu-laboratorio">
-                            <a asp-controller="Laboratorio" asp-action="Index">Consulta órdenes</a>
+                    <div class="civs-nav-grupo">
+                        <div class="civs-nav-titulo">Laboratorio</div>
 
-                            @if (isAdmin || isLaboratorista)
-                            {
-                                <div class="dock-menu-divider"></div>
-                                <a asp-controller="Laboratorio" asp-action="CrearOrden">+ Nueva orden</a>
-                                <a asp-controller="Laboratorio" asp-action="CrearExamen">+ Nuevo examen</a>
-                                <a asp-controller="Laboratorio" asp-action="CrearReceta">+ Nueva receta</a>
-                            }
-                        </div>
+                        <a asp-controller="Laboratorio" asp-action="Index" class="@activo("Laboratorio", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6l-5.6 9.3A2 2 0 005.1 21h13.8a2 2 0 001.7-3.7L15 8V2" /><path d="M8 2h8" /></svg>
+                            <span>Órdenes</span>
+                        </a>
 
-                        <button type="button" class="dock-icon" onclick="toggleMenu('laboratorio', event)" title="Laboratorio">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10.5 3.798v5.02a3 3 0 01-.879 2.121l-2.377 2.377a9.845 9.845 0 015.091 1.013 8.315 8.315 0 005.713.636l.285-.071-3.954-3.955a3 3 0 01-.879-2.121v-5.02a23.614 23.614 0 01-3 0zm4.5.138a.75.75 0 00.093-1.495A24.837 24.837 0 0012 2.25a25.048 25.048 0 00-3.093.191A.75.75 0 009 3.936v4.882a1.5 1.5 0 01-.44 1.06l-6.293 6.291c-1.62 1.621-.903 4.475 1.471 4.88 2.686.46 5.447.698 8.262.698 2.816 0 5.576-.239 8.262-.697 2.373-.406 3.092-3.26 1.47-4.881L15.44 9.879A1.5 1.5 0 0115 8.818V4.936z" clip-rule="evenodd" />
-                            </svg>
-                            <span>Lab</span>
-                        </button>
+                        @if (isAdmin || isLaboratorista)
+                        {
+                            <a asp-controller="Laboratorio" asp-action="CrearOrden" class="civs-nav-accion @activo("Laboratorio", "CrearOrden", false)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>Nueva orden</span>
+                            </a>
+
+                            <a asp-controller="Laboratorio" asp-action="CrearExamen" class="civs-nav-accion @activo("Laboratorio", "CrearExamen", false)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>Nuevo examen</span>
+                            </a>
+
+                            <a asp-controller="Laboratorio" asp-action="CrearReceta" class="civs-nav-accion @activo("Laboratorio", "CrearReceta", false)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                                <span>Nueva receta</span>
+                            </a>
+                        }
                     </div>
                 }
 
-                <!-- CORTE DE CAJA -->
                 @if (puedeCaja)
                 {
-                    <div class="dock-item" data-modulo="caja">
-                        <div class="dock-menu" id="menu-caja">
-                            <a asp-controller="CorteCaja" asp-action="Index">Reporte financiero</a>
-                            <div class="dock-menu-divider"></div>
-                            <a asp-controller="CorteCaja" asp-action="CrearFactura">+ Nueva factura</a>
-                        </div>
+                    <div class="civs-nav-grupo">
+                        <div class="civs-nav-titulo">Caja</div>
 
-                        <button type="button" class="dock-icon" onclick="toggleMenu('caja', event)" title="Corte de Caja">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M2.273 5.625A4.483 4.483 0 015.25 4.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0018.75 3H5.25a3 3 0 00-2.977 2.625zM2.273 8.625A4.483 4.483 0 015.25 7.5h13.5c1.141 0 2.183.425 2.977 1.125A3 3 0 0018.75 6H5.25a3 3 0 00-2.977 2.625zM5.25 9a3 3 0 00-3 3v6a3 3 0 003 3h13.5a3 3 0 003-3v-6a3 3 0 00-3-3H5.25zm.75 6.75a.75.75 0 000 1.5h7.5a.75.75 0 000-1.5H6zm0-3a.75.75 0 000 1.5h3a.75.75 0 000-1.5H6z" />
-                            </svg>
-                            <span>Caja</span>
-                        </button>
+                        <a asp-controller="CorteCaja" asp-action="Index" class="@activo("CorteCaja", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22" /><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" /></svg>
+                            <span>Corte de caja</span>
+                        </a>
+
+                        <a asp-controller="CorteCaja" asp-action="FacturasPendientes" class="@activo("CorteCaja", "FacturasPendientes", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+                            <span>Pendientes de cobro</span>
+                        </a>
+
+                        <a asp-controller="CorteCaja" asp-action="Facturas" class="@activo("CorteCaja", "Facturas", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></svg>
+                            <span>Facturas</span>
+                        </a>
+
+                        <a asp-controller="CorteCaja" asp-action="CrearFactura" class="civs-nav-accion @activo("CorteCaja", "CrearFactura", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                            <span>Nueva factura</span>
+                        </a>
                     </div>
                 }
 
-                <!-- ADMINISTRACIÓN -->
-                @if (puedeAdmin)
+                @if (isAdmin)
                 {
-                    <div class="dock-item" data-modulo="admin">
-                        <div class="dock-menu" id="menu-admin">
-                            <a asp-controller="Admin" asp-action="Index">Panel admin</a>
-                            <a asp-controller="Admin" asp-action="Usuarios">Usuarios</a>
-                            <div class="dock-menu-divider"></div>
-                            <a asp-controller="Admin" asp-action="CrearUsuario">+ Nuevo usuario</a>
-                            <a asp-controller="Admin" asp-action="Auditoria">Bitácora</a>
-                        </div>
+                    <div class="civs-nav-grupo">
+                        <div class="civs-nav-titulo">Administración</div>
 
-                        <button type="button" class="dock-icon" onclick="toggleMenu('admin', event)" title="Administración">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path fill-rule="evenodd" d="M12 1.5a5.25 5.25 0 00-5.25 5.25v3a3 3 0 00-3 3v6.75a3 3 0 003 3h10.5a3 3 0 003-3v-6.75a3 3 0 00-3-3v-3c0-2.9-2.35-5.25-5.25-5.25zm3.75 8.25v-3a3.75 3.75 0 10-7.5 0v3h7.5z" clip-rule="evenodd" />
-                            </svg>
-                            <span>Admin</span>
-                        </button>
+                        <a asp-controller="Admin" asp-action="Index"
+                           class="@activo("Admin", "Index", true)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>
+                            <span>Panel</span>
+                        </a>
+
+                        <a asp-controller="Admin" asp-action="Usuarios"
+                           class="@activo("Admin", "Usuarios", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
+                            <span>Usuarios</span>
+                        </a>
+
+                        <a asp-controller="Admin" asp-action="Auditoria"
+                           class="@activo("Admin", "Auditoria", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 100 20 10 10 0 000-20z" /><path d="M12 8v4l3 2" /></svg>
+                            <span>Bitácora</span>
+                        </a>
+
+                        <a asp-controller="Admin" asp-action="CrearUsuario" class="civs-nav-accion @activo("Admin", "CrearUsuario", false)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                            <span>Nuevo usuario</span>
+                        </a>
                     </div>
                 }
-            </div>
-        </div>
 
-        <!-- PANEL FLOTANTE MÓVIL -->
-        <div id="dock-mobile-panel" class="dock-mobile-panel"></div>
+            </nav>
+
+            <div class="civs-sidebar-pie">
+                <div class="civs-usuario">
+                    <span class="civs-avatar">@iniciales</span>
+                    <span class="civs-usuario-datos">
+                        <span class="civs-usuario-nombre">@nombreUsuario</span><br />
+                        <span class="civs-usuario-rol">@rolPrincipal</span>
+                    </span>
+                </div>
+
+                <form asp-controller="Auth" asp-action="Logout" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="civs-salir" title="Cerrar sesión">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" /><path d="M16 17l5-5-5-5M21 12H9" /></svg>
+                        <span class="civs-salir-texto">Cerrar sesión</span>
+                    </button>
+                </form>
+            </div>
+
+        </aside>
+
+        <!-- ══════════════ CONTENIDO ══════════════ -->
+        <div class="civs-contenido">
+
+            <header class="civs-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="civs-menu-btn" onclick="civsAbrirSidebar()" aria-label="Abrir menú">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:22px;height:22px;"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
+                    </button>
+
+                    <button type="button" class="civs-menu-btn d-none d-lg-inline-flex" onclick="civsToggleMin()" aria-label="Contraer menú">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:20px;height:20px;"><path d="M3 12h18M3 6h18M3 18h18" /></svg>
+                    </button>
+
+                    <h1 class="civs-page-title mb-0" style="font-size:1.05rem;">
+                        @ViewData["Title"]
+                    </h1>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    <span class="civs-chip civs-chip-neutro d-none d-md-inline-flex">@rolPrincipal</span>
+                    <span class="civs-avatar d-lg-none">@iniciales</span>
+                </div>
+            </header>
+
+            <main class="civs-main" role="main">
+                @RenderBody()
+            </main>
+
+        </div>
+    </div>
+}
+
+<div class="civs-toasts" id="civsToasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // ── Barra lateral ────────────────────────────────────────────────────
+    function civsAbrirSidebar() {
+        document.getElementById('civsApp')?.classList.add('sidebar-abierto');
     }
 
-    <!-- SCRIPTS -->
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+    function civsCerrarSidebar() {
+        document.getElementById('civsApp')?.classList.remove('sidebar-abierto');
+    }
 
-    <!-- ESTILOS DEL LAYOUT Y DOCK -->
-    <style>
-        html,
-        body {
-            width: 100%;
-            min-height: 100%;
-            overflow-x: hidden;
-            background: #eef4fb;
-        }
+    function civsToggleMin() {
+        const app = document.getElementById('civsApp');
+        if (!app) return;
 
-        body.layout-auth {
-            padding-bottom: 120px;
-        }
+        app.classList.toggle('sidebar-min');
 
-        body.layout-public {
-            padding-bottom: 0;
-        }
+        // Se recuerda la preferencia en este navegador.
+        try {
+            localStorage.setItem('civs-sidebar-min', app.classList.contains('sidebar-min') ? '1' : '0');
+        } catch (e) { /* modo privado: no pasa nada */ }
+    }
 
-        .app-shell {
-            width: 100%;
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 24px 18px 0;
-        }
-
-        .app-main {
-            width: 100%;
-            padding-bottom: 24px;
-        }
-
-        .navbar {
-            min-height: 64px;
-        }
-
-        .brand-logo-box {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            padding: 4px 6px;
-            background: #fff;
-        }
-
-        .brand-logo {
-            width: 54px;
-            height: auto;
-            display: block;
-            object-fit: contain;
-        }
-
-        #dock-wrapper {
-            position: fixed;
-            left: 50%;
-            bottom: 16px;
-            transform: translateX(-50%);
-            z-index: 9999;
-            width: auto;
-            max-width: calc(100vw - 24px);
-            display: flex;
-            justify-content: center;
-            overflow: visible;
-            pointer-events: none;
-        }
-
-        #dock {
-            pointer-events: auto;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            background: rgba(255, 255, 255, .92);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(212, 228, 218, .9);
-            border-radius: 28px;
-            padding: 10px 14px;
-            box-shadow:
-                0 10px 32px rgba(0,0,0,.14),
-                0 2px 8px rgba(0,0,0,.06),
-                inset 0 1px 0 rgba(255,255,255,.9);
-            overflow: visible;
-        }
-
-        .dock-item {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            flex: 0 0 auto;
-        }
-
-        .dock-icon {
-            width: 72px;
-            min-height: 58px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            cursor: pointer;
-            transition: background .18s ease, transform .18s ease;
-            padding: 7px 8px;
-            border-radius: 18px;
-            user-select: none;
-            border: 0;
-            background: transparent;
-            font-family: inherit;
-        }
-
-        .dock-icon svg {
-            width: 34px;
-            height: 34px;
-            color: #1a5c38;
-            background: linear-gradient(145deg, #e8f5ee, #d1fae5);
-            border-radius: 12px;
-            padding: 7px;
-            box-shadow: 0 2px 8px rgba(26,92,56,.18);
-            transition: all .2s ease;
-        }
-
-        .dock-icon span {
-            font-size: .64rem;
-            font-weight: 600;
-            color: #1a5c38;
-            letter-spacing: .2px;
-            white-space: nowrap;
-        }
-
-        .dock-icon:hover {
-            transform: translateY(-3px);
-            background: rgba(232,245,238,.75);
-        }
-
-        .dock-icon:hover svg,
-        .dock-item.activo .dock-icon svg {
-            background: linear-gradient(145deg, #1a5c38, #2d8653);
-            color: #fff;
-            box-shadow: 0 4px 14px rgba(26,92,56,.32);
-        }
-
-        .dock-item.activo .dock-icon {
-            background: rgba(232,245,238,.85);
-        }
-
-        .dock-menu {
-            position: absolute;
-            bottom: calc(100% + 14px);
-            left: 50%;
-            transform: translateX(-50%) translateY(8px) scale(.96);
-            background: rgba(255,255,255,.98);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(212,228,218,.9);
-            border-radius: 18px;
-            box-shadow: 0 18px 45px rgba(15,23,42,.18), 0 4px 14px rgba(15,23,42,.10);
-            padding: 8px;
-            min-width: 230px;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transition: opacity .18s ease, transform .18s ease, visibility .18s ease;
-            z-index: 10000;
-        }
-
-        .dock-menu::after {
-            content: '';
-            position: absolute;
-            bottom: -6px;
-            left: 50%;
-            width: 12px;
-            height: 12px;
-            background: rgba(255,255,255,.98);
-            border-right: 1px solid rgba(212,228,218,.9);
-            border-bottom: 1px solid rgba(212,228,218,.9);
-            transform: translateX(-50%) rotate(45deg);
-        }
-
-        .dock-item.activo .dock-menu {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: all;
-            transform: translateX(-50%) translateY(0) scale(1);
-        }
-
-        .dock-item:first-child .dock-menu {
-            left: 0;
-            transform: translateX(0) translateY(8px) scale(.96);
-        }
-
-        .dock-item:first-child.activo .dock-menu {
-            transform: translateX(0) translateY(0) scale(1);
-        }
-
-        .dock-item:last-child .dock-menu {
-            left: auto;
-            right: 0;
-            transform: translateX(0) translateY(8px) scale(.96);
-        }
-
-        .dock-item:last-child.activo .dock-menu {
-            transform: translateX(0) translateY(0) scale(1);
-        }
-
-        .dock-item:first-child .dock-menu::after {
-            left: 38px;
-        }
-
-        .dock-item:last-child .dock-menu::after {
-            left: auto;
-            right: 38px;
-            transform: rotate(45deg);
-        }
-
-        .dock-menu a,
-        .dock-mobile-panel a {
-            display: flex;
-            align-items: center;
-            min-height: 38px;
-            padding: 9px 14px;
-            border-radius: 12px;
-            font-size: .86rem;
-            font-weight: 500;
-            color: #1a2e22;
-            text-decoration: none;
-            transition: background .12s, color .12s, transform .12s;
-            white-space: nowrap;
-        }
-
-        .dock-menu a:hover,
-        .dock-mobile-panel a:hover {
-            background: #e8f5ee;
-            color: #1a5c38;
-            transform: translateX(2px);
-        }
-
-        .dock-menu-divider {
-            height: 1px;
-            background: #e8f0ec;
-            margin: 4px 6px;
-        }
-
-        .dock-mobile-panel {
-            display: none;
-        }
-
-        @@media (max-width: 768px) {
-            body.layout-auth {
-                padding-bottom: calc(112px + env(safe-area-inset-bottom));
+    (function () {
+        try {
+            if (localStorage.getItem('civs-sidebar-min') === '1') {
+                document.getElementById('civsApp')?.classList.add('sidebar-min');
             }
+        } catch (e) { /* sin almacenamiento: se queda expandida */ }
+    })();
 
-            .navbar {
-                min-height: 58px;
-                padding-left: 14px !important;
-                padding-right: 14px !important;
-            }
+    // Escape cierra el menú en pantallas chicas
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') civsCerrarSidebar();
+    });
 
-            .navbar .btn-outline-danger {
-                padding: 5px 10px !important;
-                font-size: .78rem;
-            }
+    // ── Notificaciones flotantes ─────────────────────────────────────────
+    const CIVS_ICONOS = {
+        exito:  '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
+        error:  '<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/>',
+        alerta: '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+        info:   '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+    };
 
-            .brand-logo {
-                width: 46px;
-            }
+    /// Muestra una notificación. Disponible en todas las pantallas.
+    /// civsToast('Guardado', 'exito') o civsToast('Texto', 'error', 'Título')
+    function civsToast(mensaje, tipo, titulo) {
+        tipo = tipo || 'info';
 
-            .app-shell {
-                max-width: 100%;
-                padding: 14px 10px 0;
-            }
+        const cont = document.getElementById('civsToasts');
+        if (!cont) return;
 
-            .app-main {
-                padding-bottom: 18px;
-            }
+        const el = document.createElement('div');
+        el.className = 'civs-toast civs-toast-' + tipo;
+        el.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
 
-            #dock-wrapper {
-                left: 0;
-                right: 0;
-                bottom: calc(10px + env(safe-area-inset-bottom));
-                transform: none;
-                width: 100%;
-                max-width: 100%;
-                padding: 0 8px;
-                justify-content: center;
-                overflow: visible;
-            }
+        el.innerHTML =
+            '<svg class="civs-toast-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+            'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + CIVS_ICONOS[tipo] + '</svg>' +
+            '<div class="civs-toast-cuerpo">' +
+            (titulo ? '<strong class="civs-toast-titulo"></strong>' : '') +
+            '<span class="civs-toast-texto"></span></div>' +
+            '<button type="button" class="civs-toast-cerrar" aria-label="Cerrar">&times;</button>';
 
-            #dock {
-                width: 100%;
-                max-width: 430px;
-                justify-content: flex-start;
-                gap: 6px;
-                padding: 8px;
-                border-radius: 24px;
-                overflow-x: auto;
-                overflow-y: hidden;
-                scrollbar-width: none;
-                -webkit-overflow-scrolling: touch;
-            }
+        // El texto se asigna por textContent: nunca se interpreta como HTML.
+        if (titulo) el.querySelector('.civs-toast-titulo').textContent = titulo;
+        el.querySelector('.civs-toast-texto').textContent = mensaje;
 
-            #dock::-webkit-scrollbar {
-                display: none;
-            }
+        const quitar = function () {
+            el.classList.add('saliendo');
+            setTimeout(function () { el.remove(); }, 200);
+        };
 
-            .dock-icon {
-                width: 58px;
-                min-height: 56px;
-                padding: 6px 4px;
-                border-radius: 16px;
-            }
+        el.querySelector('.civs-toast-cerrar').addEventListener('click', quitar);
+        cont.appendChild(el);
 
-            .dock-icon svg {
-                width: 32px;
-                height: 32px;
-                padding: 7px;
-            }
+        // Los errores se quedan hasta que el usuario los cierre.
+        if (tipo !== 'error') setTimeout(quitar, 5000);
+    }
 
-            .dock-icon span {
-                font-size: .56rem;
-                max-width: 58px;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
+    window.civsToast = civsToast;
 
-            .dock-icon:hover,
-            .dock-item.activo .dock-icon {
-                transform: none;
-            }
+    // Los mensajes que el servidor manda como .alert se convierten en toast,
+    // así todas las pantallas notifican igual sin tener que editarlas.
+    document.addEventListener('DOMContentLoaded', function () {
+        // Solo los avisos de primer nivel: esos son los mensajes de TempData.
+        // Los que viven dentro de una tarjeta o un formulario son contenido de la
+        // pantalla (estados vacíos, resúmenes de validación) y deben quedarse.
+        document.querySelectorAll('.civs-main > .alert').forEach(function (el) {
+            if (el.classList.contains('no-toast')) return;
+            if (el.classList.contains('alert-light')) return;
 
-            /* En móvil se ocultan los menús originales para evitar que el dock los corte */
-            .dock-menu {
-                display: none !important;
-            }
+            const texto = (el.textContent || '').trim();
+            if (!texto) return;
 
-            /* Este panel móvil sí flota fuera del dock */
-            .dock-mobile-panel {
-                position: fixed;
-                left: 12px;
-                right: 12px;
-                bottom: calc(92px + env(safe-area-inset-bottom));
-                z-index: 20000;
-                display: block;
-                background: rgba(255,255,255,.98);
-                backdrop-filter: blur(20px);
-                -webkit-backdrop-filter: blur(20px);
-                border: 1px solid rgba(212,228,218,.95);
-                border-radius: 22px;
-                box-shadow: 0 18px 45px rgba(15,23,42,.20), 0 4px 14px rgba(15,23,42,.10);
-                padding: 10px;
-                max-height: 55vh;
-                overflow-y: auto;
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-                transform: translateY(12px) scale(.98);
-                transition: opacity .18s ease, transform .18s ease, visibility .18s ease;
-            }
+            let tipo = 'info';
+            if (el.classList.contains('alert-success')) tipo = 'exito';
+            else if (el.classList.contains('alert-danger')) tipo = 'error';
+            else if (el.classList.contains('alert-warning')) tipo = 'alerta';
 
-            .dock-mobile-panel.show {
-                opacity: 1;
-                visibility: visible;
-                pointer-events: all;
-                transform: translateY(0) scale(1);
-            }
-
-            .dock-mobile-panel a {
-                min-height: 44px;
-                font-size: .9rem;
-                border-radius: 14px;
-                white-space: normal;
-            }
-
-            .dock-mobile-panel .dock-menu-divider {
-                height: 1px;
-                background: #e8f0ec;
-                margin: 6px;
-            }
-        }
-
-        @@media (max-width: 390px) {
-            .app-shell {
-                padding-left: 8px;
-                padding-right: 8px;
-            }
-
-            #dock {
-                max-width: 100%;
-            }
-
-            .dock-icon {
-                width: 55px;
-            }
-
-            .dock-icon span {
-                font-size: .55rem;
-                max-width: 54px;
-            }
-        }
-    </style>
-
-    <script>
-        const dockMobileQuery = window.matchMedia('(max-width: 768px)');
-
-        function closeDockMenus() {
-            document.querySelectorAll('.dock-item')
-                .forEach(i => i.classList.remove('activo'));
-
-            const mobilePanel = document.getElementById('dock-mobile-panel');
-
-            if (mobilePanel) {
-                mobilePanel.classList.remove('show');
-                mobilePanel.removeAttribute('data-modulo');
-            }
-        }
-
-        function toggleMenu(modulo, event) {
-            if (event) {
-                event.stopPropagation();
-            }
-
-            const item = document.querySelector(`[data-modulo="${modulo}"]`);
-
-            if (!item) return;
-
-            const estaActivo = item.classList.contains('activo');
-
-            /*
-                En teléfono se usa un panel flotante independiente.
-                Esto evita que el dock con scroll horizontal recorte las opciones.
-            */
-            if (dockMobileQuery.matches) {
-                const sourceMenu = item.querySelector('.dock-menu');
-                const mobilePanel = document.getElementById('dock-mobile-panel');
-
-                if (!sourceMenu || !mobilePanel) return;
-
-                const mismoMenuAbierto =
-                    mobilePanel.classList.contains('show') &&
-                    mobilePanel.getAttribute('data-modulo') === modulo;
-
-                closeDockMenus();
-
-                if (!mismoMenuAbierto) {
-                    item.classList.add('activo');
-                    mobilePanel.innerHTML = sourceMenu.innerHTML;
-                    mobilePanel.setAttribute('data-modulo', modulo);
-                    mobilePanel.classList.add('show');
-
-                    mobilePanel.querySelectorAll('a').forEach(function (link) {
-                        link.addEventListener('click', function () {
-                            closeDockMenus();
-                        });
-                    });
-                }
-
-                return;
-            }
-
-            /*
-                En escritorio se usa el menú original sobre cada ícono.
-            */
-            closeDockMenus();
-
-            if (!estaActivo) {
-                item.classList.add('activo');
-            }
-        }
-
-        document.addEventListener('click', function (e) {
-            if (!e.target.closest('#dock-wrapper') && !e.target.closest('#dock-mobile-panel')) {
-                closeDockMenus();
-            }
+            civsToast(texto, tipo);
+            el.remove();
         });
+    });
 
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                closeDockMenus();
+    // ── Botones: evitar doble envío y mostrar que está trabajando ────────
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (form.noValidate === false && !form.checkValidity()) return;
+
+        const boton = form.querySelector('button[type="submit"]:not(.sin-carga)');
+        if (!boton || boton.classList.contains('cargando')) return;
+
+        // Se deja un instante para no marcar los envíos que el navegador cancela.
+        setTimeout(function () {
+            if (!form.checkValidity || form.checkValidity()) {
+                boton.classList.add('cargando');
+                boton.disabled = true;
             }
-        });
+        }, 10);
+    }, true);
+</script>
 
-        window.addEventListener('resize', function () {
-            closeDockMenus();
-        });
-    </script>
+@await RenderSectionAsync("Scripts", required: false)
 
 </body>
 </html>

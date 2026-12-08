@@ -176,6 +176,33 @@ namespace CIVS.Migrations
                     b.ToTable("ConsultaDiagnosticos");
                 });
 
+            modelBuilder.Entity("CIVS.Models.Correlativo", b =>
+                {
+                    b.Property<int>("CorrelativoId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CorrelativoId"));
+
+                    b.Property<int>("CorrelativoAnio")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CorrelativoSerie")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("CorrelativoUltimoNumero")
+                        .HasColumnType("int");
+
+                    b.HasKey("CorrelativoId");
+
+                    b.HasIndex("CorrelativoSerie", "CorrelativoAnio")
+                        .IsUnique();
+
+                    b.ToTable("Correlativos");
+                });
+
             modelBuilder.Entity("CIVS.Models.Diagnostico", b =>
                 {
                     b.Property<int>("DiagnosticoId")
@@ -297,6 +324,10 @@ namespace CIVS.Migrations
 
                     b.HasIndex("CitaId");
 
+                    b.HasIndex("FacturaNumero")
+                        .IsUnique()
+                        .HasFilter("[FacturaNumero] IS NOT NULL");
+
                     b.HasIndex("PacienteId");
 
                     b.ToTable("Facturas");
@@ -345,6 +376,90 @@ namespace CIVS.Migrations
                     b.HasIndex("MedicamentoId");
 
                     b.ToTable("FacturaDetalle");
+                });
+
+            modelBuilder.Entity("CIVS.Models.FacturaDte", b =>
+                {
+                    b.Property<int>("FacturaDteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("FacturaDteId"));
+
+                    b.Property<string>("DteError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("DteEsSimulado")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("DteEstado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DteFechaAnulacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DteFechaCertificacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DteFechaRegistro")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DteIntentos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DteMotivoAnulacion")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("DteNitCertificador")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("DteNombreCertificador")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("DteNumero")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DteSerie")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DteTipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("DteUuid")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<string>("DteUuidAnulacion")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<string>("DteXmlCertificado")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DteXmlEnviado")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("FacturaDteId");
+
+                    b.HasIndex("DteUuid")
+                        .IsUnique()
+                        .HasFilter("[DteUuid] IS NOT NULL");
+
+                    b.HasIndex("FacturaId")
+                        .IsUnique();
+
+                    b.ToTable("FacturaDtes");
                 });
 
             modelBuilder.Entity("CIVS.Models.HorarioMedico", b =>
@@ -686,6 +801,10 @@ namespace CIVS.Migrations
                     b.Property<DateTime>("PacienteFechaRegistro")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("PacienteNIT")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
                     b.Property<DateTime>("PacienteNacimiento")
                         .HasColumnType("datetime2");
 
@@ -861,6 +980,9 @@ namespace CIVS.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<DateTime?>("UsuarioBloqueadoHasta")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("UsuarioEmail")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -871,6 +993,9 @@ namespace CIVS.Migrations
 
                     b.Property<DateTime>("UsuarioFechaRegistro")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("UsuarioIntentosFallidos")
+                        .HasColumnType("int");
 
                     b.Property<string>("UsuarioNombres")
                         .HasMaxLength(80)
@@ -1018,6 +1143,17 @@ namespace CIVS.Migrations
                     b.Navigation("Medicamento");
                 });
 
+            modelBuilder.Entity("CIVS.Models.FacturaDte", b =>
+                {
+                    b.HasOne("CIVS.Models.Factura", "Factura")
+                        .WithOne("Dte")
+                        .HasForeignKey("CIVS.Models.FacturaDte", "FacturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Factura");
+                });
+
             modelBuilder.Entity("CIVS.Models.HorarioMedico", b =>
                 {
                     b.HasOne("CIVS.Models.Medico", "Medico")
@@ -1163,6 +1299,8 @@ namespace CIVS.Migrations
             modelBuilder.Entity("CIVS.Models.Factura", b =>
                 {
                     b.Navigation("Detalles");
+
+                    b.Navigation("Dte");
 
                     b.Navigation("Pagos");
                 });

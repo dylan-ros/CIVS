@@ -12,6 +12,14 @@ namespace CIVS.Models
         [Required, StringLength(13)]
         public string PacienteDPI { get; set; } = string.Empty;        
 
+        /// <summary>
+        /// NIT para facturar, sin guiones ni espacios. Si viene vacío, el DTE se
+        /// emite a consumidor final (IDReceptor = "CF"), que es lo que la SAT
+        /// espera cuando el paciente no proporciona NIT.
+        /// </summary>
+        [StringLength(13)]
+        public string? PacienteNIT { get; set; }
+
         [Required, StringLength(50)]
         public string PacienteNombres { get; set; } = string.Empty;
 

@@ -1,5 +1,7 @@
 ﻿using CIVS.Data;
 using CIVS.Models;
+using CIVS.Services.Interfaces;
+using CIVS.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -12,21 +14,31 @@ namespace CIVS.Controllers
     {
         private readonly AppDbContext _context;
 
-        public CitaController(AppDbContext context)
+        private readonly IRelojClinica _reloj;
+
+        private readonly IAuditoriaService _auditoria;
+
+        public CitaController(AppDbContext context,
+            IRelojClinica reloj,
+            IAuditoriaService auditoria)
         {
             _context = context;
+            _reloj = reloj;
+            _auditoria = auditoria;
         }
 
         // GET: /Cita
-        public async Task<IActionResult> Index(string? q, string? estado)
+        public async Task<IActionResult> Index(string? q, string? estado, int pagina = 1)
         {
             var query = _context.Citas
+                .AsNoTracking()
                 .Include(c => c.Paciente)
                 .Include(c => c.Medico)
+                    .ThenInclude(m => m.Especialidad)
                 .AsQueryable();
 
             // Si el usuario es Médico, mostrar solo sus citas
-            if (User.IsInRole("Medico"))
+            if (User.IsInRole(RolesSistema.Medico))
             {
                 var username = User.Identity!.Name;
                 var usuario = await _context.Usuarios
@@ -62,31 +74,17 @@ namespace CIVS.Controllers
                 Enum.TryParse<EstadoCita>(estado, out var estadoEnum))
                 query = query.Where(c => c.EstadoCita == estadoEnum);
 
-            // Ejecutar query — para médicos siempre mostrar, para otros solo si hay filtros
-            List<Cita> citas;
-
-            if (User.IsInRole("Medico"))
-            {
-                // Médico siempre ve sus citas sin necesidad de buscar
-                citas = await query
-                    .OrderBy(c => c.CitaFechaInicio)
-                    .ToListAsync();
-            }
-            else if (!string.IsNullOrWhiteSpace(q) || !string.IsNullOrWhiteSpace(estado))
-            {
-                // Otros roles solo ven resultados si buscaron
-                citas = await query
-                    .OrderByDescending(c => c.CitaFechaInicio)
-                    .ToListAsync();
-            }
-            else
-            {
-                citas = new List<Cita>();
-            }
+            // Antes la lista sólo aparecía después de buscar, y quien entraba veía
+            // una pantalla vacía. Ahora siempre se muestra, paginada.
+            var citas = await PaginaDe<Cita>.CrearAsync(
+                User.IsInRole(RolesSistema.Medico)
+                    ? query.OrderBy(c => c.CitaFechaInicio)
+                    : query.OrderByDescending(c => c.CitaFechaInicio),
+                pagina);
 
             ViewBag.Q = q;
             ViewBag.Estado = estado;
-            ViewBag.EsMedico = User.IsInRole("Medico");
+            ViewBag.EsMedico = User.IsInRole(RolesSistema.Medico);
             ViewBag.AhoraGuatemala = HoraGuatemala();
 
             return View(citas);
@@ -181,38 +179,30 @@ namespace CIVS.Controllers
         // POST: /Cita/CrearCitas
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CrearCitas(Cita cita)
+        public async Task<IActionResult> CrearCitas(CrearCitaViewModel cita)
         {
-            ModelState.Remove(nameof(Cita.PacienteId));
-            ModelState.Remove(nameof(Cita.MedicoId));
-            ModelState.Remove(nameof(Cita.CitaFechaInicio));
-            ModelState.Remove(nameof(Cita.CitaFechafin));
-            ModelState.Remove(nameof(Cita.CitaMotivo));
-
-            if (cita.PacienteId == 0)
-                ModelState.AddModelError("", "Debe seleccionar un paciente.");
-
-            if (cita.MedicoId == 0)
-                ModelState.AddModelError("", "Debe seleccionar un médico.");
-
+            // Antes esta acción enlazaba la entidad Cita directamente y luego
+            // tenía que borrar cinco entradas de ModelState para esquivar sus
+            // propias validaciones. Además permitía enviar desde el navegador
+            // campos que no son del formulario, como el motivo de cancelación.
             var ahora = HoraGuatemala();
 
             if (cita.CitaFechaInicio <= ahora)
-                ModelState.AddModelError(nameof(Cita.CitaFechaInicio),
+                ModelState.AddModelError(nameof(cita.CitaFechaInicio),
                     "No se puede agendar una cita en una fecha y hora pasada.");
 
             if (cita.CitaFechafin <= cita.CitaFechaInicio)
-                ModelState.AddModelError(nameof(Cita.CitaFechafin),
+                ModelState.AddModelError(nameof(cita.CitaFechafin),
                     "La hora de fin debe ser mayor que la hora de inicio.");
 
             if (cita.CitaFechafin > cita.CitaFechaInicio &&
                 (cita.CitaFechafin - cita.CitaFechaInicio).TotalMinutes < 15)
-                ModelState.AddModelError(nameof(Cita.CitaFechafin),
+                ModelState.AddModelError(nameof(cita.CitaFechafin),
                     "La cita debe durar al menos 15 minutos.");
 
             var diaSemana = cita.CitaFechaInicio.DayOfWeek;
             if (diaSemana == DayOfWeek.Sunday)
-                ModelState.AddModelError(nameof(Cita.CitaFechaInicio),
+                ModelState.AddModelError(nameof(cita.CitaFechaInicio),
                     "Solo se pueden agendar citas de lunes a sábado.");
 
             if (cita.MedicoId > 0)
@@ -228,6 +218,22 @@ namespace CIVS.Controllers
                         "El médico ya tiene una cita en ese horario.");
             }
 
+            if (cita.PacienteId > 0 &&
+                !await _context.Pacientes.AnyAsync(p =>
+                    p.PacienteId == cita.PacienteId && p.PacienteEstado))
+            {
+                ModelState.AddModelError(nameof(cita.PacienteId),
+                    "El paciente seleccionado no existe o está inactivo.");
+            }
+
+            if (cita.MedicoId > 0 &&
+                !await _context.Medicos.AnyAsync(m =>
+                    m.MedicoId == cita.MedicoId && m.MedicoEstado))
+            {
+                ModelState.AddModelError(nameof(cita.MedicoId),
+                    "El médico seleccionado no existe o está inactivo.");
+            }
+
             if (!ModelState.IsValid)
             {
                 await CargarCombos(cita.PacienteId, cita.MedicoId);
@@ -235,10 +241,29 @@ namespace CIVS.Controllers
                 return View(cita);
             }
 
-            cita.EstadoCita = EstadoCita.programada;
-            cita.CitaFechaCreada = HoraGuatemala();
+            var nueva = new Cita
+            {
+                PacienteId = cita.PacienteId,
+                MedicoId = cita.MedicoId,
+                CitaFechaInicio = cita.CitaFechaInicio,
+                CitaFechafin = cita.CitaFechafin,
+                CitaMotivo = cita.CitaMotivo.Trim(),
+                EstadoCita = EstadoCita.programada,
+                CitaFechaCreada = ahora
+            };
 
-            _context.Citas.Add(cita);
+            _context.Citas.Add(nueva);
+            await _context.SaveChangesAsync();
+
+            // En dos guardados y no en uno: el id de la cita no existe hasta
+            // que se guarda, y sin él el registro no apunta a nada.
+            _auditoria.Registrar(
+                AccionAuditoria.Crear,
+                "Cita",
+                nueva.CitaId.ToString(),
+                $"Agendó {await DescribirCitaAsync(nueva.CitaId)}. " +
+                $"Motivo: {nueva.CitaMotivo}");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Cita programada exitosamente.";
@@ -253,7 +278,15 @@ namespace CIVS.Controllers
             var cita = await _context.Citas.FindAsync(id);
             if (cita == null) return NotFound();
 
+            var anterior = cita.EstadoCita;
             cita.EstadoCita = estado;
+
+            _auditoria.Registrar(
+                AccionAuditoria.Actualizar,
+                "Cita",
+                cita.CitaId.ToString(),
+                $"Cambió de {anterior} a {estado} {await DescribirCitaAsync(cita.CitaId)}.");
+
             await _context.SaveChangesAsync();
 
             TempData["Success"] = $"Estado de cita actualizado a: {estado}.";
@@ -298,6 +331,13 @@ namespace CIVS.Controllers
             cita.CitaMotivoCancelacion = motivoCancelacion.Trim();
             cita.CitaFechaCancelacion = HoraGuatemala();
 
+            _auditoria.Registrar(
+                AccionAuditoria.Eliminar,
+                "Cita",
+                cita.CitaId.ToString(),
+                $"Canceló {await DescribirCitaAsync(cita.CitaId)}. " +
+                $"Motivo: {cita.CitaMotivoCancelacion}");
+
             await _context.SaveChangesAsync();
 
             return Json(new
@@ -309,25 +349,32 @@ namespace CIVS.Controllers
 
         // ── Helpers ───────────────────────────────────────────────────────────
 
-        private static DateTime HoraGuatemala()
+        // La hora ahora la provee IRelojClinica: antes este helper estaba
+        // duplicado en tres controladores.
+        private DateTime HoraGuatemala() => _reloj.Ahora;
+
+        /// <summary>
+        /// Describe una cita para la bitácora. Con nombres y no solo con el id:
+        /// un registro que dice "cita 44" no le sirve a nadie que lea el
+        /// historial meses después.
+        /// </summary>
+        private async Task<string> DescribirCitaAsync(int citaId)
         {
-            try
-            {
-                var zona = TimeZoneInfo.FindSystemTimeZoneById("Central America Standard Time");
-                return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona);
-            }
-            catch
-            {
-                try
+            var datos = await _context.Citas
+                .AsNoTracking()
+                .Where(c => c.CitaId == citaId)
+                .Select(c => new
                 {
-                    var zona = TimeZoneInfo.FindSystemTimeZoneById("America/Guatemala");
-                    return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zona);
-                }
-                catch
-                {
-                    return DateTime.UtcNow.AddHours(-6);
-                }
-            }
+                    Paciente = c.Paciente!.PacienteNombres + " " + c.Paciente.PacienteApellido,
+                    Medico = c.Medico!.MedicoNombres + " " + c.Medico.MedicoApellidos,
+                    c.CitaFechaInicio
+                })
+                .FirstOrDefaultAsync();
+
+            return datos == null
+                ? $"la cita {citaId}"
+                : $"la cita de {datos.Paciente} con Dr. {datos.Medico} " +
+                  $"del {datos.CitaFechaInicio:dd/MM/yyyy HH:mm}";
         }
 
         private async Task CargarCombos(int? pacienteId = null, int? medicoId = null)
