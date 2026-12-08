@@ -48,6 +48,39 @@ public abstract class BaseDePruebas : IDisposable
             => Task.FromResult($"F-2026-{_siguiente++:D5}");
     }
 
+    /// <summary>
+    /// Escribe la bitácora igual que la de producción, pero sin HttpContext:
+    /// no hay usuario autenticado en una prueba. Agrega al contexto y no
+    /// guarda, como la de verdad, para que entre en la misma transacción.
+    /// </summary>
+    protected sealed class AuditoriaDePrueba : IAuditoriaService
+    {
+        private readonly AppDbContext _contexto;
+        private readonly DateTime _ahora;
+
+        public AuditoriaDePrueba(AppDbContext contexto, DateTime ahora)
+        {
+            _contexto = contexto;
+            _ahora = ahora;
+        }
+
+        public void Registrar(string accion, string entidad, string? entidadId, string descripcion)
+            => RegistrarPara(null, accion, entidad, entidadId, descripcion);
+
+        public void RegistrarPara(
+            int? usuarioId, string accion, string entidad, string? entidadId, string descripcion)
+            => _contexto.Auditorias.Add(new Auditoria
+            {
+                UsuarioId = usuarioId,
+                AuditoriaAccion = accion,
+                AuditoriaEntidad = entidad,
+                AuditoriaEntidadId = entidadId,
+                AuditoriaDescripcion = descripcion,
+                AuditoriaFecha = _ahora,
+                AuditoriaEstado = true
+            });
+    }
+
     protected static ILogger<T> SinLogs<T>() => NullLogger<T>.Instance;
 
     // ── Datos de apoyo ───────────────────────────────────────────────────────

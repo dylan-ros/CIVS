@@ -16,7 +16,10 @@ public class CobroServiceTests : BaseDePruebas
     private static readonly DateTime FechaDeCobro = new(2026, 9, 22, 14, 30, 0);
 
     private CobroService CrearServicio() =>
-        new(Contexto, new RelojFijo(FechaDeCobro), SinLogs<CobroService>());
+        new(Contexto,
+            new RelojFijo(FechaDeCobro),
+            new AuditoriaDePrueba(Contexto, FechaDeCobro),
+            SinLogs<CobroService>());
 
     private async Task<Factura> SembrarFacturaAsync(
         decimal total = 250m,
@@ -229,5 +232,48 @@ public class CobroServiceTests : BaseDePruebas
         await CrearServicio().RegistrarCobroAsync(factura.FacturaId, metodo.MetodoPagoId);
 
         Assert.Equal(1234.56m, (await Contexto.Pagos.SingleAsync()).PagoMonto);
+    }
+
+    /// <summary>
+    /// Cobrar tiene que quedar en la bitácora. Para una clínica el movimiento
+    /// de dinero es lo primero que se audita: sin esto nadie puede decir quién
+    /// cobró qué.
+    /// </summary>
+    [Fact]
+    public async Task Cobrar_dejaRegistroEnLaBitacora()
+    {
+        var factura = await SembrarFacturaAsync();
+        await SembrarMetodoPagoAsync();
+
+        await CrearServicio().RegistrarCobroAsync(factura.FacturaId);
+
+        var registro = await Contexto.Auditorias
+            .SingleOrDefaultAsync(a => a.AuditoriaAccion == AccionAuditoria.Cobro);
+
+        Assert.NotNull(registro);
+        Assert.Equal("Factura", registro!.AuditoriaEntidad);
+        Assert.Equal(factura.FacturaId.ToString(), registro.AuditoriaEntidadId);
+        Assert.Contains(factura.FacturaNumero!, registro.AuditoriaDescripcion);
+        Assert.Equal(FechaDeCobro, registro.AuditoriaFecha);
+    }
+
+    /// <summary>
+    /// Una factura ya cobrada no se vuelve a cobrar, así que tampoco debe
+    /// ensuciar la bitácora con un segundo registro.
+    /// </summary>
+    [Fact]
+    public async Task CobrarDosVeces_noDuplicaElRegistro()
+    {
+        var factura = await SembrarFacturaAsync();
+        await SembrarMetodoPagoAsync();
+
+        var servicio = CrearServicio();
+        await servicio.RegistrarCobroAsync(factura.FacturaId);
+        await servicio.RegistrarCobroAsync(factura.FacturaId);
+
+        var cuantos = await Contexto.Auditorias
+            .CountAsync(a => a.AuditoriaAccion == AccionAuditoria.Cobro);
+
+        Assert.Equal(1, cuantos);
     }
 }

@@ -9,15 +9,18 @@ namespace CIVS.Services.Implementations
     {
         private readonly AppDbContext _context;
         private readonly IRelojClinica _reloj;
+        private readonly IAuditoriaService _auditoria;
         private readonly ILogger<CobroService> _logger;
 
         public CobroService(
             AppDbContext context,
             IRelojClinica reloj,
+            IAuditoriaService auditoria,
             ILogger<CobroService> logger)
         {
             _context = context;
             _reloj = reloj;
+            _auditoria = auditoria;
             _logger = logger;
         }
 
@@ -125,6 +128,19 @@ namespace CIVS.Services.Implementations
                 PagoFecha = fechaPago,
                 PagoEstado = true
             });
+
+            // El movimiento de dinero es lo que más le importa auditar a una
+            // clínica. Entra en la misma transacción que el pago: si el cobro
+            // se deshace, el registro no queda suelto.
+            _auditoria.Registrar(
+                AccionAuditoria.Cobro,
+                "Factura",
+                factura.FacturaId.ToString(),
+                reparandoPagoFaltante
+                    ? $"Registró el pago que le faltaba a la factura {factura.FacturaNumero}: " +
+                      $"Q {factura.FacturaTotal:0.00} ({metodoPago.MetodoPagoNombre})."
+                    : $"Cobró la factura {factura.FacturaNumero} por " +
+                      $"Q {factura.FacturaTotal:0.00} ({metodoPago.MetodoPagoNombre}).");
 
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

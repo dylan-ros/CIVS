@@ -55,14 +55,14 @@
         <div class="col-12 col-md-2">
             <label class="form-label">Acción</label>
             <select name="accion" class="form-select">
+                @* Sale de AccionAuditoria.Todas y no de una lista escrita a mano:
+                   así una acción nueva aparece en el filtro sin que haya que
+                   acordarse de agregarla también acá. *@
                 <option value="">Todas</option>
-                <option value="LOGIN" selected="@(accion == "LOGIN")">LOGIN</option>
-                <option value="LOGOUT" selected="@(accion == "LOGOUT")">LOGOUT</option>
-                <option value="CREATE" selected="@(accion == "CREATE")">CREATE</option>
-                <option value="UPDATE" selected="@(accion == "UPDATE")">UPDATE</option>
-                <option value="DELETE" selected="@(accion == "DELETE")">DELETE</option>
-                <option value="ACTIVATE" selected="@(accion == "ACTIVATE")">ACTIVATE</option>
-                <option value="DEACTIVATE" selected="@(accion == "DEACTIVATE")">DEACTIVATE</option>
+                @foreach (var opcion in AccionAuditoria.Todas)
+                {
+                    <option value="@opcion" selected="@(accion == opcion)">@opcion</option>
+                }
             </select>
         </div>
 
@@ -215,6 +215,18 @@
                                     case "DEACTIVATE":
                                         <span class="civs-chip civs-chip-neutro">
                                             DEACTIVATE
+                                        </span>
+                                        break;
+
+                                    case "COBRO":
+                                        <span class="civs-chip civs-chip-exito">
+                                            COBRO
+                                        </span>
+                                        break;
+
+                                    case "ANULAR":
+                                        <span class="civs-chip civs-chip-error">
+                                            ANULAR
                                         </span>
                                         break;
 

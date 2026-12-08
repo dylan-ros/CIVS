@@ -17,11 +17,18 @@ namespace CIVS.Services.Interfaces
         public const string Activar = "ACTIVATE";
         public const string Desactivar = "DEACTIVATE";
 
+        /// <summary>Se registró el pago de una factura.</summary>
+        public const string Cobro = "COBRO";
+
+        /// <summary>Se anuló una factura ante la SAT.</summary>
+        public const string Anular = "ANULAR";
+
         /// <summary>Las que se ofrecen como filtro en el panel de auditoría.</summary>
         public static readonly string[] Todas =
         {
             Login, Logout, LoginFallido, LoginBloqueado,
-            Crear, Actualizar, Eliminar, Activar, Desactivar
+            Crear, Actualizar, Eliminar, Activar, Desactivar,
+            Cobro, Anular
         };
     }
 

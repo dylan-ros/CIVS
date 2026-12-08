@@ -18,6 +18,7 @@ namespace CIVS.Controllers
         private readonly ICobroService _cobroService;
         private readonly IFolioService _folioService;
         private readonly IFelService _felService;
+        private readonly IAuditoriaService _auditoria;
         private readonly ILogger<CorteCajaController> _logger;
 
         private readonly IRelojClinica _reloj;
@@ -28,6 +29,7 @@ namespace CIVS.Controllers
             IFolioService folioService,
             IFelService felService,
             IRelojClinica reloj,
+            IAuditoriaService auditoria,
             ILogger<CorteCajaController> logger)
         {
             _context = context;
@@ -35,6 +37,7 @@ namespace CIVS.Controllers
             _folioService = folioService;
             _felService = felService;
             _reloj = reloj;
+            _auditoria = auditoria;
             _logger = logger;
         }
 
@@ -517,6 +520,24 @@ namespace CIVS.Controllers
 
             if (resultado.Estado == ResultadoFelEstado.FacturaNoEncontrada)
                 return NotFound();
+
+            // Solo se registra la anulación consumada. Un intento rechazado por
+            // la SAT deja la factura vigente, y anotarlo como anulada mentiría.
+            if (resultado.Estado == ResultadoFelEstado.Anulado)
+            {
+                var numero = await _context.Facturas
+                    .Where(f => f.FacturaId == facturaId)
+                    .Select(f => f.FacturaNumero)
+                    .FirstOrDefaultAsync();
+
+                _auditoria.Registrar(
+                    AccionAuditoria.Anular,
+                    "Factura",
+                    facturaId.ToString(),
+                    $"Anuló ante la SAT la factura {numero}. Motivo: {motivo}");
+
+                await _context.SaveChangesAsync();
+            }
 
             TempData[resultado.Estado == ResultadoFelEstado.Anulado ? "Success" : "Error"] =
                 resultado.Mensaje;
